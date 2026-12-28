@@ -86,3 +86,12 @@ export const filterJobsAsOf = (jobs: JobRecord[], filter: Partial<JobFilter>, ti
     const then = job.completedAt === null || ended ? job : { ...job, result: JobResult.RUNNING };
     return Date.parse(job.startedAt) <= time && filterJobs([then], filter, time).length > 0;
   });
+
+/** Names a job in every state it goes through. A job's id is not known from the start. */
+export const jobKey = ({ runnerId, startedAt }: JobRecord) => `${runnerId} ${startedAt}`;
+
+/** The jobs that `keys` name, in that order. */
+export function pickJobs(jobs: JobRecord[], keys: string[]) {
+  const byKey = new Map(jobs.map((job) => [jobKey(job), job]));
+  return keys.flatMap((key) => byKey.get(key) ?? []);
+}
