@@ -52,7 +52,7 @@ A runner takes one job at a time. "N jobs in parallel" therefore means N runners
 
 ## Screens
 
-A collapsible sidebar switches between the six sections. Each screen answers one question.
+A collapsible sidebar switches between the six sections and does nothing else. The runners section works like an open folder: one level below it is a link to each registered runner, those of one repository or organization together; their state is on the screens. Each screen answers one question.
 
 | Screen     | URL                  | Question                                                                  | Content                                                                                               |
 | ---------- | -------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
