@@ -4,7 +4,9 @@ import {
   filterJobs,
   filterJobsAsOf,
   JobFilter,
+  jobKey,
   lastChange,
+  pickJobs,
   readFilter,
   writeFilter,
 } from "./jobFilter";
@@ -93,4 +95,15 @@ test("keeps a later page as it was, whatever starts or ends meanwhile", () => {
 
   expect(filterJobsAsOf(later, {}, opened)).toEqual(later.slice(1));
   expect(filterJobsAsOf(later, { result: JobResult.FAILED }, opened)).toEqual([failed]);
+});
+
+test("finds the jobs of an opened list again, whatever has become of them", () => {
+  const starting = job(1, { result: JobResult.RUNNING, workflow: null, repository: null });
+  const older = job(2);
+  const keys = [starting, older].map(jobKey);
+  const cutOff = job(1, { id: "1", result: JobResult.UNKNOWN });
+
+  expect(pickJobs([job(0), cutOff, older], keys)).toEqual([cutOff, older]);
+  // the oldest jobs leave the history
+  expect(pickJobs([cutOff], keys)).toEqual([cutOff]);
 });
