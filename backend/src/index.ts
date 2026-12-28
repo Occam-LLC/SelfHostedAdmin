@@ -19,5 +19,7 @@ export default {
   // the API has no authentication, so it is reachable from this machine only
   hostname: "127.0.0.1",
   port: env.PORT,
+  // measuring disk usage can outlast the default of 10 seconds
+  idleTimeout: 120,
   fetch: app.fetch,
 };
