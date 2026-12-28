@@ -12,6 +12,9 @@ const COMPLETE_NAME = "complete";
 
 const root = () => join(env.DATA_DIR, "logs");
 
+// the runner names pages {timelineId}_{recordId}_{pageNumber}.log
+const savedName = (runnerPage: string) => basename(runnerPage).split("_").at(-1) ?? "";
+
 /**
  * Copies bytes of a runner's log page to the same place in our copy of it.
  * Writing them again after a restart changes nothing.
@@ -22,11 +25,13 @@ export async function saveLogBytes(
   position: number,
   bytes: Uint8Array,
 ) {
-  // named {timelineId}_{recordId}_{pageNumber}.log
-  const name = basename(runnerPage).split("_").at(-1) ?? "";
   const directory = join(root(), jobId);
   await mkdir(directory, { recursive: true, mode: 0o700 });
-  const file = await open(join(directory, name), constants.O_WRONLY | constants.O_CREAT, 0o600);
+  const file = await open(
+    join(directory, savedName(runnerPage)),
+    constants.O_WRONLY | constants.O_CREAT,
+    0o600,
+  );
   try {
     for (let written = 0; written < bytes.length;) {
       const rest = bytes.length - written;
@@ -37,11 +42,13 @@ export async function saveLogBytes(
   }
 }
 
-/** Notes that a job's log was read to its end. */
-export async function markLogComplete(jobId: string) {
+/** Notes that a job's log was read to its end, which was in `lastPage`. */
+export async function markLogComplete(jobId: string, lastPage: string) {
   const directory = join(root(), jobId);
-  // pages without a byte are not saved
-  if (existsSync(directory)) await writeFile(join(directory, COMPLETE_NAME), "", { mode: 0o600 });
+  const newest = (await findSavedLogPages(jobId)).at(-1);
+  // a page saved before a restart can have been deleted before the rest of it was read
+  if (newest && Number.parseInt(basename(newest)) <= Number.parseInt(savedName(lastPage)))
+    await writeFile(join(directory, COMPLETE_NAME), "", { mode: 0o600 });
 }
 
 /** Returns the pages of a job's saved log, oldest first, or nothing when it was not recorded. */
@@ -65,7 +72,9 @@ export async function readSavedLogState(jobId: string) {
     hasGap:
       Number.parseInt(basename(newest)) !== pages.length ||
       stats.slice(0, -1).some(({ size }) => size < FULL_PAGE_BYTES),
-    reachesEnd: existsSync(join(root(), jobId, COMPLETE_NAME)),
+    // after a full page there is always another
+    reachesEnd:
+      existsSync(join(root(), jobId, COMPLETE_NAME)) && stats.at(-1)!.size < FULL_PAGE_BYTES,
     writtenAt: stats.at(-1)!.mtimeMs,
   };
 }

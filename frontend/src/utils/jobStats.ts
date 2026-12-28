@@ -82,7 +82,11 @@ export function bucketJobs(jobs: JobRecord[], period: Period, now: number) {
   while (start.getTime() <= now) {
     starts.push(start.getTime());
     if (byHour) start.setTime(start.getTime() + HOUR);
-    else start.setDate(start.getDate() + 1);
+    else {
+      start.setDate(start.getDate() + 1);
+      // some days have no midnight, and the next one must not inherit that
+      start.setHours(0, 0, 0, 0);
+    }
   }
 
   return starts.map((at, index) => {

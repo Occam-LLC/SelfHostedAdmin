@@ -9,7 +9,7 @@ import { parseSteps } from "../runners/parseSteps";
 import { describeWorkerLog, MATCH_TOLERANCE_MS, readJobHistory, jobUrlOf } from "./readJobHistory";
 
 // the end of the log is noticed a moment after the job
-const LOG_END_TOLERANCE_MS = 10_000;
+const LOG_END_TOLERANCE_MS = 30_000;
 
 /** Returns one job of a runner with its steps, or undefined when the runner has no log of it. */
 export async function readJobDetail(

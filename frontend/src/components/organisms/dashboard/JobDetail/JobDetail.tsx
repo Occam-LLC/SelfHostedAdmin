@@ -20,7 +20,7 @@ interface JobDetailProps {
   jobId: string;
 }
 
-const SETTLE_MS = 15_000;
+const SETTLE_MS = 40_000;
 
 const isMissing = (error: unknown) =>
   // the server answers 400 to an id that cannot exist

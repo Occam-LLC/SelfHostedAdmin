@@ -50,9 +50,12 @@ export const streamJobLogHandler: RouteHandler<typeof streamJobLogRoute> = async
         const text = await log.read();
         if (text) await send("log", text);
         silentReads = text ? 0 : silentReads + 1;
-        // the last lines are saved well within the silent reads
         if (silentReads >= CHECK_EVERY_READS && count % CHECK_EVERY_READS === 0) {
           if (!(await isRunning())) {
+            // the last lines may just be being saved
+            await stream.sleep(2 * READ_INTERVAL_MS);
+            const last = await log.read();
+            if (last) await send("log", last);
             await send("end", "");
             break;
           }

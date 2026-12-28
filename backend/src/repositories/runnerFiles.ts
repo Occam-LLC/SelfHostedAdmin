@@ -43,21 +43,22 @@ export interface WorkerLog {
   files: string[];
 }
 
-const FULL_WORKER_LOG_BYTES = 8 * 1024 * 1024;
+// 8 MB unless the machine sets WORKER_LOGSIZE, which counts in whole megabytes
+const SMALLEST_FULL_WORKER_LOG_BYTES = 1024 * 1024;
 // a worker logs its version right after it has started, long before the first file is full
 const WORKER_START = / Worker\] Version: |JobRunner\] Job ID /;
 const WORKER_START_BYTES = 64 * 1024;
 
 // what a file is does not change once the runner has moved on to a newer one
-const fullFiles = new Map<string, boolean>();
+const possiblyFull = new Map<string, boolean>();
 const startingFiles = new Set<string>();
 
-async function isFullWorkerLog(directory: string, file: string, isNewest: boolean) {
+async function canBeFull(directory: string, file: string, isNewest: boolean) {
   const path = join(directory, "_diag", file);
-  const known = fullFiles.get(path);
+  const known = possiblyFull.get(path);
   if (known !== undefined) return known;
-  const full = (await getWorkerLogSize(directory, file)) >= FULL_WORKER_LOG_BYTES;
-  if (!isNewest) fullFiles.set(path, full);
+  const full = (await getWorkerLogSize(directory, file)) >= SMALLEST_FULL_WORKER_LOG_BYTES;
+  if (!isNewest) possiblyFull.set(path, full);
   return full;
 }
 
@@ -86,13 +87,13 @@ export async function listWorkerLogs(directory: string) {
     .filter((file) => file.startsWith("Worker_") && file.endsWith(".log"))
     .sort();
   const full = await Promise.all(
-    files.map((file, index) => isFullWorkerLog(directory, file, index === files.length - 1)),
+    files.map((file, index) => canBeFull(directory, file, index === files.length - 1)),
   );
 
   const logs: WorkerLog[] = [];
   for (const [index, file] of files.entries()) {
     const last = logs.at(-1);
-    // a job can also end just as its log fills up
+    // a large log can also just have ended
     if (last && full[index - 1] && !(await startsJob(directory, file))) last.files.push(file);
     else logs.push({ name: file, files: [file] });
   }

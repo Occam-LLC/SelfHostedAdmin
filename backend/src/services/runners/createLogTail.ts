@@ -26,8 +26,12 @@ export function createLogTail(
     async read() {
       for (const path of await findPages()) {
         if (!pages.has(path)) {
+          const handle = await open(path).catch((error: NodeJS.ErrnoException) => {
+            // the runner has just deleted it
+            if (error.code !== "ENOENT") throw error;
+          });
           const position = positions?.get(path) ?? 0;
-          pages.set(path, { handle: await open(path), decoder: new StringDecoder(), position });
+          if (handle) pages.set(path, { handle, decoder: new StringDecoder(), position });
         }
       }
       let text = "";
@@ -43,7 +47,8 @@ export function createLogTail(
       }
       return text;
     },
-    hasPages: () => pages.size > 0,
+    /** The newest page that has been read. */
+    lastPage: () => [...pages.keys()].at(-1),
     /** Whether the runner has deleted every page, which it does when the job ends. */
     async isOver() {
       return pages.size > 0 && (await findPages()).length === 0;

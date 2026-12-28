@@ -1,7 +1,13 @@
+import { listCommandLines } from "../../gateways/processes";
 import { findCacheRecord, saveCacheRecord } from "../../repositories/cacheRecords";
 import { markLogComplete, saveLogBytes } from "../../repositories/jobLogs";
+import { RunnerStatus } from "../../schemas/runner";
 import { parseCacheLookups } from "../caches/parseCacheLookups";
+import { detectStatus } from "../runners/detectStatus";
 import { followJobLog } from "../runners/followJobLog";
+
+// asking the system for its processes is slow
+const WORKER_CHECK_EVERY_READS = 20;
 
 /**
  * Records the logs of one runner's jobs and the cache lookups in them.
@@ -11,7 +17,7 @@ export function recordJobs(directory: string) {
   const log = followJobLog(directory, saveLogBytes);
   let jobRecordId: string | undefined;
   let partialLine = "";
-  let isComplete = false;
+  let silentReads = 0;
 
   async function take(text: string) {
     if (!jobRecordId || !text) return;
@@ -34,6 +40,20 @@ export function recordJobs(directory: string) {
     });
   }
 
+  /** Records what can be told from the log. A failure must not stop the log itself. */
+  async function record(text: string) {
+    await take(text).catch((error: unknown) => {
+      console.error(`could not record the caches of job ${jobRecordId}: ${String(error)}`);
+    });
+  }
+
+  async function isOver() {
+    if (await log.isOver()) return true;
+    // a page that could not be uploaded stays behind when the worker is gone
+    if (silentReads % WORKER_CHECK_EVERY_READS !== 0) return false;
+    return detectStatus(directory, await listCommandLines()) !== RunnerStatus.Busy;
+  }
+
   return {
     /** The job whose log is being recorded, or was last. */
     get jobRecordId() {
@@ -41,21 +61,25 @@ export function recordJobs(directory: string) {
     },
     /** Takes in what was logged since the previous call. */
     async read() {
-      // asked first, so that the read below still gets the last lines
-      const isOver = !isComplete && (await log.isOver());
       const next = await log.read();
-      await take(next.previousText);
+      await record(next.previousText);
       if (next.jobRecordId) {
         // the runner starts a job only after the one before has ended
-        if (jobRecordId && next.previousRead) await markLogComplete(jobRecordId);
+        if (jobRecordId && next.previousPage) {
+          await markLogComplete(jobRecordId, next.previousPage);
+        }
         jobRecordId = next.jobRecordId;
         partialLine = "";
-        isComplete = false;
+        silentReads = 0;
       }
-      await take(next.text);
-      if (jobRecordId && !next.jobRecordId && isOver) {
-        await markLogComplete(jobRecordId);
-        isComplete = true;
+      await record(next.text);
+
+      if (!jobRecordId || !log.isFollowing()) return;
+      silentReads = next.text ? 0 : silentReads + 1;
+      if (silentReads > 0 && (await isOver())) {
+        const { text, lastPage } = await log.finish();
+        await record(text);
+        if (lastPage) await markLogComplete(jobRecordId, lastPage);
       }
     },
     close: () => log.close(),

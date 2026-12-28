@@ -23,12 +23,12 @@ export function followJobLog(
   return {
     /**
      * Returns the new log text, with `jobRecordId` set when it belongs to a newly seen job.
-     * `previousRead` tells whether the job before it had its log read, now to the end.
+     * `previousPage` is then the page in which the log of the job before it ended, if it was read.
      */
     async read() {
       let jobRecordId: string | undefined;
       let rest = "";
-      let previousRead = false;
+      let previousPage: string | undefined;
       const latest = await findLatestWorkerLog(directory);
       const state =
         latest &&
@@ -39,7 +39,7 @@ export function followJobLog(
         jobRecordId = parseJobRecordId(await readWorkerLog(directory, latest));
         if (jobRecordId) {
           rest = (await tail?.read()) ?? "";
-          previousRead = tail?.hasPages() ?? false;
+          previousPage = tail?.lastPage();
           await tail?.close();
           workerLogName = latest.name;
           const id = jobRecordId;
@@ -49,10 +49,22 @@ export function followJobLog(
         }
       }
       const text = (await tail?.read()) ?? "";
-      return { previousText: rest, previousRead, jobRecordId, text };
+      return { previousText: rest, previousPage, jobRecordId, text };
     },
     /** Whether the runner has deleted the log it was following, after which nothing is added. */
     isOver: async () => (await tail?.isOver()) ?? false,
+    isFollowing: () => tail?.lastPage() !== undefined,
+    /**
+     * Reads what is left of the current job and stops following it.
+     * Open files would keep the deleted pages on the disk.
+     */
+    async finish() {
+      const text = (await tail?.read()) ?? "";
+      const lastPage = tail?.lastPage();
+      await tail?.close();
+      tail = undefined;
+      return { text, lastPage };
+    },
     async close() {
       await tail?.close();
     },

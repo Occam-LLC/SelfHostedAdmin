@@ -13,6 +13,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const processes = vi.hoisted(() => vi.fn(async (): Promise<string[]> => []));
+vi.mock("../../../src/gateways/processes", () => ({ listCommandLines: processes }));
+
 const job = "11111111-1111-1111-1111-111111111111";
 const nextJob = "22222222-2222-2222-2222-222222222222";
 
@@ -134,6 +137,42 @@ describe("recordJobs", () => {
       reachesEnd: true,
     });
     expect(await second.savedLog(nextJob)).toBe("two\nlast\n");
+  });
+
+  it("takes a log for complete when the runner leaves it behind", async () => {
+    await startJob("20260101-000000", job);
+    await writeFile(page(job), "one\n");
+    const { recorder, readSavedLogState } = await start();
+    const read = async (times: number) => {
+      for (let count = 0; count < times; count++) await recorder.read();
+    };
+    processes.mockResolvedValue([`${join(directory, "bin", "Runner.Worker")} spawnclient`]);
+    await read(50);
+    expect(await readSavedLogState(job)).toMatchObject({ reachesEnd: false });
+
+    processes.mockResolvedValue([]);
+    await read(20);
+    await recorder.close();
+    expect(await readSavedLogState(job)).toMatchObject({ hasGap: false, reachesEnd: true });
+  });
+
+  it("does not take a log for complete when its newest page was cut off", async () => {
+    const secondPage = page(job).replace("_1.log", "_2.log");
+    await startJob("20260101-000000", job);
+    // the upload of the first page failed, so the runner keeps it
+    await writeFile(page(job), "one\n");
+    await writeFile(secondPage, "tw");
+    const first = await start();
+    await first.recorder.read();
+    await first.recorder.close();
+
+    await rm(secondPage);
+    const second = await start();
+    await second.recorder.read();
+    await startJob("20260101-000100", nextJob);
+    await second.recorder.read();
+    await second.recorder.close();
+    expect(await second.readSavedLogState(job)).toMatchObject({ reachesEnd: false });
   });
 
   it("notices that the end of a page was written while the server was down", async () => {

@@ -20,10 +20,16 @@ export async function watchJobs(root: string, signal: AbortSignal) {
   while (!signal.aborted) {
     const directories = await findRunnerDirectories(root).catch((error: unknown) => {
       report(root, error);
-      return [];
+      return undefined;
     });
+    for (const [directory, recorder] of recorders) {
+      if (!directories || directories.includes(directory)) continue;
+      // the runner has been removed
+      recorders.delete(directory);
+      await recorder.close().catch(() => {});
+    }
     await Promise.all(
-      directories.map(async (directory) => {
+      (directories ?? []).map(async (directory) => {
         const recorder = recorders.get(directory) ?? recordJobs(directory);
         recorders.set(directory, recorder);
         try {

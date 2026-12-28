@@ -31,7 +31,7 @@ describe("followJobLog", () => {
   it("returns nothing before any job has run", async () => {
     expect(await log.read()).toEqual({
       previousText: "",
-      previousRead: false,
+      previousPage: undefined,
       jobRecordId: undefined,
       text: "",
     });
@@ -77,7 +77,7 @@ describe("followJobLog", () => {
 
     expect(await log.read()).toEqual({
       previousText: "end\n",
-      previousRead: true,
+      previousPage: expect.stringContaining("_1.log"),
       jobRecordId: second,
       text: "next\n",
     });
