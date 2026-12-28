@@ -7,11 +7,11 @@ export const Locale = { En: "en", Ja: "ja", ZhCn: "zh-CN", Ko: "ko" } as const;
 export type Locale = (typeof Locale)[keyof typeof Locale];
 
 export const locales = {
-  en: { dictionary: en, name: "English", short: "EN" },
-  ja: { dictionary: ja, name: "日本語", short: "JA" },
-  "zh-CN": { dictionary: zhCN, name: "简体中文", short: "ZH" },
-  ko: { dictionary: ko, name: "한국어", short: "KO" },
-} as const satisfies Record<Locale, { dictionary: Dictionary; name: string; short: string }>;
+  en: { dictionary: en, name: "English" },
+  ja: { dictionary: ja, name: "日本語" },
+  "zh-CN": { dictionary: zhCN, name: "简体中文" },
+  ko: { dictionary: ko, name: "한국어" },
+} as const satisfies Record<Locale, { dictionary: Dictionary; name: string }>;
 
 /** Reads a stored locale, falling back to English for anything unknown. */
 export const toLocale = (value: string | null): Locale =>
