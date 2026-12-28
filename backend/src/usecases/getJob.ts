@@ -1,8 +1,7 @@
 import { createRoute, RouteHandler } from "@hono/zod-openapi";
 import { HTTPException } from "hono/http-exception";
 import { listCommandLines } from "../gateways/processes";
-import { env } from "../lib/env";
-import { findRunnerDirectories } from "../repositories/runnerFiles";
+import { listManagedRunners, listRemovedRunners } from "../repositories/managedRunners";
 import { JobDetailSchema, JobIdParamSchema } from "../schemas/job";
 import { readJobDetail } from "../services/jobs/readJobDetail";
 
@@ -21,11 +20,12 @@ export const getJobRoute = createRoute({
 
 export const getJobHandler: RouteHandler<typeof getJobRoute> = async (c) => {
   const { jobId } = c.req.valid("param");
-  const [directories, commandLines] = await Promise.all([
-    findRunnerDirectories(env.RUNNERS_ROOT),
+  const [managed, removed, commandLines] = await Promise.all([
+    listManagedRunners(),
+    listRemovedRunners(),
     listCommandLines(),
   ]);
-  for (const directory of directories) {
+  for (const directory of [...managed, ...removed]) {
     const job = await readJobDetail(directory, jobId, commandLines);
     if (job) return c.json(job, 200);
   }

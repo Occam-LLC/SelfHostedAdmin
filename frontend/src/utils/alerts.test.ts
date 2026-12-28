@@ -27,6 +27,7 @@ const runner = (status: RunnerStatus, runningFor?: number) => ({
   version: null,
   hasHistory: true,
   firstJobAt: null,
+  addedAt: at(1000),
   status,
   currentJob:
     runningFor === undefined
@@ -88,4 +89,26 @@ test("puts critical problems first", () => {
   );
 
   expect(alerts.map((alert) => alert.severity)).toEqual(["CRITICAL", "CRITICAL", "WARNING"]);
+});
+
+test("reports changes of runners that failed and runners that were not taken over", () => {
+  const operation = {
+    id: "1",
+    kind: "SCALE" as const,
+    gitHubUrl: "https://github.com/o/r",
+    runnerId: null,
+    customLabels: [],
+    runnerGroupId: null,
+    target: 2,
+    runnerName: null,
+    phase: "CHECKING" as const,
+    error: null,
+  };
+  const unmanaged = [{ directory: "/b", name: "b", gitHubUrl: "https://github.com/o/r" }];
+  const kinds = (management: Parameters<typeof findAlerts>[4]) =>
+    findAlerts([], [], disk(50), now, management).map(({ kind }) => kind);
+
+  expect(kinds({ operations: [operation], unmanaged: [] })).toEqual([]);
+  const failed = { ...operation, error: { code: "FAILED" as const, detail: "" } };
+  expect(kinds({ operations: [failed], unmanaged })).toEqual(["CHANGE", "UNMANAGED"]);
 });

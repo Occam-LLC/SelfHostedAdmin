@@ -48,7 +48,7 @@ beforeAll(async () => {
   await mkdir(log, { recursive: true });
   await writeFile(join(log, "1.log"), "\uFEFFone\n");
   await writeFile(join(log, "2.log"), "\uFEFFtwo\n");
-  vi.stubEnv("RUNNERS_ROOT", home);
+  vi.stubEnv("RUNNERS_DIR", home);
   vi.stubEnv("DATA_DIR", join(home, ".data"));
 });
 

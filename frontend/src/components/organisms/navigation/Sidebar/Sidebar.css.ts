@@ -3,9 +3,6 @@ import { theme } from "@configs/theme.css";
 import { mediaquery } from "@configs/mediaquery";
 
 const root = style({
-  display: "flex",
-  flexDirection: "column",
-  gap: theme.space.lg,
   position: "sticky",
   top: 0,
   height: "100dvh",
@@ -66,26 +63,6 @@ const styles = {
     display: "block",
     // the navy strokes of the logo disappear on the dark surface without this
     background: "#ffffff",
-  }),
-  // the same shape as a section, away from them because it does not lead anywhere
-  language: style([
-    item,
-    {
-      position: "relative",
-      marginTop: "auto",
-      selectors: { "&:focus-within": { outline: `2px solid ${theme.color.series}` } },
-    },
-  ]),
-  // invisible over the whole row, so that a click anywhere opens the list
-  languageList: style({
-    position: "absolute",
-    inset: 0,
-    width: "100%",
-    opacity: 0,
-    background: theme.color.surface,
-    color: theme.color.text,
-    font: "inherit",
-    cursor: "pointer",
   }),
   root: styleVariants({
     open: [

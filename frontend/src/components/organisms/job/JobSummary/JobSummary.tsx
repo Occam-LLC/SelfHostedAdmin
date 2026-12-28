@@ -1,16 +1,16 @@
 import { Grid } from "@components/atoms/Grid";
 import { Stat } from "@components/atoms/Stat";
-import { JobRecord, JobResult, Runner } from "@generated/api";
+import { JobRecord, JobResult } from "@generated/api";
 import { useI18n } from "@i18n";
 import { formatDuration, formatPercent } from "@utils/format";
 import { filterJobs, insightsHref, JobFilter, jobsHref } from "@utils/jobFilter";
-import { periodStart, summarize, utilization } from "@utils/jobStats";
+import { periodStart, RunnerPresence, summarize, utilization } from "@utils/jobStats";
 
 interface JobSummaryProps {
   jobs: JobRecord[];
   filter: Pick<JobFilter, "period" | "runnerId">;
   /** The runners the jobs could run on. Leave them out for the counts alone. */
-  runners?: Runner[];
+  runners?: RunnerPresence[];
   now: number;
 }
 

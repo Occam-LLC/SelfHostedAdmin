@@ -52,12 +52,26 @@ describe("job statistics", () => {
   test("measures utilization from the first job when history is short", () => {
     const since = (minutesAgo: number) => ({
       firstJobAt: new Date(now - minutesAgo * 60_000).toISOString(),
+      addedAt: new Date(now - 9999 * 60_000).toISOString(),
     });
 
     expect(utilization(jobs, [since(90), since(30)], 0, now)).toBeCloseTo(12 / 180);
     // the runners were idle before the first job of the period
     expect(utilization(jobs, [since(9000)], now - 600 * 60_000, now)).toBeCloseTo(12 / 600);
-    expect(utilization([], [{ firstJobAt: null }], 0, now)).toBeNull();
+    expect(
+      utilization([], [{ firstJobAt: null, addedAt: new Date(now).toISOString() }], 0, now),
+    ).toBeNull();
+  });
+
+  test("counts a runner only while it was there", () => {
+    const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
+    const runners = [
+      { firstJobAt: at(90), addedAt: at(90) },
+      { firstJobAt: null, addedAt: at(30) },
+      { firstJobAt: null, addedAt: at(80), removedAt: at(60) },
+    ];
+
+    expect(utilization(jobs, runners, 0, now)).toBeCloseTo(12 / (90 + 30 + 20));
   });
 
   test("puts each job in its hour", () => {

@@ -1,7 +1,6 @@
 import { createRoute, RouteHandler } from "@hono/zod-openapi";
 import { listCommandLines } from "../gateways/processes";
-import { env } from "../lib/env";
-import { findRunnerDirectories } from "../repositories/runnerFiles";
+import { listManagedRunners, listRemovedRunners } from "../repositories/managedRunners";
 import { JobListSchema } from "../schemas/job";
 import { RunnerStatus } from "../schemas/runner";
 import { readJobHistory } from "../services/jobs/readJobHistory";
@@ -24,13 +23,14 @@ export const listJobsRoute = createRoute({
 });
 
 export const listJobsHandler: RouteHandler<typeof listJobsRoute> = async (c) => {
-  const [directories, commandLines] = await Promise.all([
-    findRunnerDirectories(env.RUNNERS_ROOT),
+  const [managed, removed, commandLines] = await Promise.all([
+    listManagedRunners(),
+    listRemovedRunners(),
     listCommandLines(),
   ]);
   const since = Date.now() - HISTORY_MS;
   const histories = await Promise.all(
-    directories.map((directory) =>
+    [...managed, ...removed].map((directory) =>
       readJobHistory(directory, since, detectStatus(directory, commandLines) === RunnerStatus.Busy),
     ),
   );

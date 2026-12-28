@@ -1,12 +1,12 @@
-import { findRunnerDirectories } from "../../repositories/runnerFiles";
+import { listManagedRunners } from "../../repositories/managedRunners";
 import { pruneLogs } from "../../repositories/jobLogs";
 import { recordJobs } from "./recordJobs";
 
 const READ_INTERVAL_MS = 500;
 const PRUNE_INTERVAL_MS = 60_000;
 
-/** Records the jobs of every runner under `root` until `signal` aborts. */
-export async function watchJobs(root: string, signal: AbortSignal) {
+/** Records the jobs of every managed runner until `signal` aborts. */
+export async function watchJobs(signal: AbortSignal) {
   const recorders = new Map<string, ReturnType<typeof recordJobs>>();
   const reported = new Set<string>();
   // the same failure repeats on every read, so it is logged once
@@ -18,8 +18,8 @@ export async function watchJobs(root: string, signal: AbortSignal) {
 
   let prunedAt = 0;
   while (!signal.aborted) {
-    const directories = await findRunnerDirectories(root).catch((error: unknown) => {
-      report(root, error);
+    const directories = await listManagedRunners().catch((error: unknown) => {
+      report("the runners", error);
       return undefined;
     });
     for (const [directory, recorder] of recorders) {

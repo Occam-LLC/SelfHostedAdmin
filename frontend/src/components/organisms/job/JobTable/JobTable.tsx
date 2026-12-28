@@ -3,24 +3,25 @@ import { Badge } from "@components/atoms/Badge";
 import { LinkRow } from "@components/atoms/LinkRow";
 import { Table } from "@components/atoms/Table";
 import { Text } from "@components/atoms/Text";
+import { RunnerName } from "@components/organisms/runner";
 import { jobResults } from "@configs/jobResults";
-import { JobRecord, JobResult, Runner } from "@generated/api";
+import { JobRecord, JobResult, RemovedRunner, Runner } from "@generated/api";
 import { useI18n } from "@i18n";
 import { formatDateTime, formatDuration } from "@utils/format";
-import { jobHref, runnerHref } from "@utils/jobFilter";
+import { jobHref } from "@utils/jobFilter";
 import { durationOf } from "@utils/jobStats";
 import { CacheSummary } from "../CacheSummary";
 
 interface JobTableProps {
   jobs: JobRecord[];
   runners: Runner[];
+  removed: RemovedRunner[];
   now: number;
 }
 
 /** One line per job, each opening the job. */
-export function JobTable({ jobs, runners, now }: JobTableProps) {
+export function JobTable({ jobs, runners, removed, now }: JobTableProps) {
   const { locale, t } = useI18n();
-  const names = new Map(runners.map((runner) => [runner.id, runner.name]));
   if (jobs.length === 0) return <Text color="muted">{t.state.noJobs}</Text>;
   return (
     <Table>
@@ -47,9 +48,7 @@ export function JobTable({ jobs, runners, now }: JobTableProps) {
               <td>{href ? <Link href={href}>{title}</Link> : title}</td>
               <td>{job.repository ?? "—"}</td>
               <td>
-                <Link href={runnerHref(job.runnerId)}>
-                  {names.get(job.runnerId) ?? job.runnerId}
-                </Link>
+                <RunnerName runnerId={job.runnerId} runners={runners} removed={removed} />
               </td>
               <td>{formatDateTime(Date.parse(job.startedAt), locale)}</td>
               <td>

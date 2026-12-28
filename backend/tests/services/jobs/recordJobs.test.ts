@@ -45,6 +45,7 @@ beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "caches-"));
   directory = join(root, "runner");
   await mkdir(join(directory, "_diag", "pages"), { recursive: true });
+  vi.stubEnv("RUNNERS_DIR", root);
   vi.stubEnv("DATA_DIR", join(root, "data"));
 });
 
@@ -240,7 +241,7 @@ describe("watchJobs", () => {
     const { lookups } = await start();
     const { watchJobs } = await import("../../../src/services/jobs/watchJobs");
     const controller = new AbortController();
-    const watching = watchJobs(root, controller.signal);
+    const watching = watchJobs(controller.signal);
     await vi.waitFor(async () => expect(await lookups(job)).toHaveLength(1));
     controller.abort();
     await watching;

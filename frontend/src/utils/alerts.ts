@@ -1,4 +1,11 @@
-import { JobRecord, JobResult, Runner, RunnerStatus, System } from "@generated/api";
+import {
+  JobRecord,
+  JobResult,
+  Runner,
+  RunnerManagement,
+  RunnerStatus,
+  System,
+} from "@generated/api";
 import { filterJobs, jobHref, jobsHref, runnerHref } from "./jobFilter";
 import { Period, usualDuration } from "./jobStats";
 
@@ -7,6 +14,8 @@ export const AlertKind = {
   Slow: "SLOW",
   Failures: "FAILURES",
   Disk: "DISK",
+  Change: "CHANGE",
+  Unmanaged: "UNMANAGED",
 } as const;
 
 /** What is wrong, with the values its message needs. */
@@ -15,6 +24,8 @@ export type Alert = { key: string; severity: Severity; href: string } & (
   | { kind: typeof AlertKind.Slow; job: string; usualMs: number }
   | { kind: typeof AlertKind.Failures; count: number }
   | { kind: typeof AlertKind.Disk }
+  | { kind: typeof AlertKind.Change }
+  | { kind: typeof AlertKind.Unmanaged; count: number }
 );
 
 export const Severity = { Critical: "CRITICAL", Warning: "WARNING" } as const;
@@ -30,8 +41,34 @@ export function findAlerts(
   jobs: JobRecord[],
   system: System | undefined,
   now: number,
+  management?: Pick<RunnerManagement, "operations" | "unmanaged">,
 ) {
   const alerts: Alert[] = [];
+  if (system && system.diskUsedBytes / system.diskTotalBytes > DISK_LIMIT) {
+    alerts.push({
+      key: "disk",
+      severity: Severity.Critical,
+      href: "/machine",
+      kind: AlertKind.Disk,
+    });
+  }
+  if (management?.operations.some(({ error }) => error)) {
+    alerts.push({
+      key: "change",
+      severity: Severity.Critical,
+      href: "/runners",
+      kind: AlertKind.Change,
+    });
+  }
+  if (management?.unmanaged.length) {
+    alerts.push({
+      key: "unmanaged",
+      severity: Severity.Critical,
+      href: "/runners",
+      kind: AlertKind.Unmanaged,
+      count: management.unmanaged.length,
+    });
+  }
 
   for (const runner of runners) {
     const href = runnerHref(runner.id);
@@ -70,13 +107,6 @@ export function findAlerts(
       count,
     });
   }
-  if (system && system.diskUsedBytes / system.diskTotalBytes > DISK_LIMIT) {
-    alerts.push({
-      key: "disk",
-      severity: Severity.Critical,
-      href: "/machine",
-      kind: AlertKind.Disk,
-    });
-  }
-  return alerts.sort((a) => (a.severity === Severity.Critical ? -1 : 1));
+  const rank = ({ severity }: Alert) => (severity === Severity.Critical ? 0 : 1);
+  return alerts.sort((a, b) => rank(a) - rank(b));
 }

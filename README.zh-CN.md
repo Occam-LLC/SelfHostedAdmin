@@ -9,7 +9,7 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · <b>简体中文</b> · <a href="README.ko.md">한국어</a></p>
 
-面向运行在你自己机器上的 GitHub 自托管 Runner 的 Web 仪表盘。GitHub 只能告诉你 Runner 是否在线；SelfHostedAdmin 还能告诉你它正在做什么、近期表现如何，以及机器是否跟得上。它读取 Runner 的本地文件和进程，因此**不需要 GitHub 令牌**。
+用于在你自己的 Mac 上运行 GitHub 自托管 Runner 的 Web 仪表盘。无需终端，在界面上即可添加和删除 Runner，并设置并行作业数。GitHub 只能告诉你 Runner 是否在线；SelfHostedAdmin 还能告诉你它正在做什么、近期表现如何，以及机器是否跟得上。
 
 ![概览](docs/screenshots/overview.zh-CN.png)
 
@@ -19,8 +19,9 @@
 - **作业列表** — 最近30天的全部作业，每页25条，可按时间范围、结果、Runner 和作业种类筛选
 - **作业详情** — 各步骤的结果与耗时、缓存命中与未命中，以及该作业自己的**日志**（运行时实时更新，结束后保留30天）
 - **分析** — 每种作业的成功率、耗时中位数、最长与总时间，以及繁忙时段
-- **Runner** — 状态、注册目标、版本和磁盘占用明细
+- **Runner** — 添加和删除、设置并行数、启动、停止和重启；状态、版本和磁盘占用明细
 - **主机** — CPU 负载、内存、磁盘，以及每个 Runner 的占用
+- **设置** — 语言，连接 GitHub，更新和重启 SelfHostedAdmin
 - 支持 English、日本語、简体中文、한국어（默认英语）
 - 可安装为应用（PWA），深色主题
 
@@ -38,6 +39,10 @@
 
 ![分析](docs/screenshots/insights.png)
 
+### Runner 列表
+
+![Runner 列表](docs/screenshots/runners.png)
+
 ### Runner 详情
 
 ![Runner 详情](docs/screenshots/runner.png)
@@ -46,28 +51,31 @@
 
 ## 快速开始
 
-需要在运行 Runner 的机器上安装 [Bun](https://bun.sh) 1.5 或更高版本。
+在用来执行作业的 Mac 上，只需在终端粘贴一次以下命令。它会在需要时安装 [Bun](https://bun.sh)，并立即以及在每次登录时启动 SelfHostedAdmin。之后的一切操作都在浏览器中完成。
 
 ```sh
-git clone https://github.com/Occam-LLC/SelfHostedAdmin.git
-cd SelfHostedAdmin
-bun install
-bun run build
-bun run start
+curl -fsSL https://raw.githubusercontent.com/Occam-LLC/SelfHostedAdmin/main/install.sh | bash
 ```
 
-打开 http://localhost:43110。
+1. 打开 http://localhost:43110/settings 并连接 GitHub。页面上的链接会打开已选好权限的令牌创建页面。
+2. 在 **Runner** 页面选择添加 Runner，输入仓库或组织以及并行数。
+3. 之后可随时在同一页面更改并行数或删除 Runner。正在执行作业的 Runner 会先完成作业。
 
-| 环境变量       | 默认值               | 说明                         |
-| -------------- | -------------------- | ---------------------------- |
-| `PORT`         | `43110`              | 监听端口                     |
-| `RUNNERS_ROOT` | 用户主目录           | 在其直接子目录中查找 Runner  |
-| `DATA_DIR`     | `~/.selfhostedadmin` | 作业日志和缓存结果的保存位置 |
+更新也在**设置**页面进行，期间 Runner 和作业不会停止。
+
+可以用环境变量更改默认值：
+
+| 环境变量      | 默认值                      | 说明                                                                |
+| ------------- | --------------------------- | ------------------------------------------------------------------- |
+| `PORT`        | `43110`                     | 监听端口                                                            |
+| `RUNNERS_DIR` | `~/SelfHostedAdmin-runners` | Runner 的安装位置                                                   |
+| `DATA_DIR`    | `~/.selfhostedadmin`        | GitHub 令牌、作业日志和缓存结果，以及已删除 Runner 的记录的保存位置 |
 
 ## 工作原理
 
 | 显示内容                    | 数据来源                                  |
 | --------------------------- | ----------------------------------------- |
+| 标签、与 GitHub 的连接      | GitHub 的 API                             |
 | Runner 名称、注册目标、版本 | `.runner`、`bin/`                         |
 | 运行或停止、忙碌或空闲      | `Runner.Listener` / `Runner.Worker` 进程  |
 | 作业历史与结果              | 服务的 `stdout.log`                       |
@@ -76,45 +84,21 @@ bun run start
 | 缓存命中与未命中            | `_diag/pages/`（作业运行时记录）          |
 | Runner 磁盘占用             | 对各工作目录执行 `du`（最多每10分钟一次） |
 
-Runner 在写入日志前会屏蔽机密信息，SelfHostedAdmin 从不读取 Runner 的凭据文件。
-
-## 登录时自动启动（macOS）
-
-构建完成后，将以下内容按你的实际路径保存为 `~/Library/LaunchAgents/com.example.selfhostedadmin.plist`，并使用运行 Runner 的同一用户：
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key><string>com.example.selfhostedadmin</string>
-  <key>ProgramArguments</key>
-  <array><string>/Users/you/.bun/bin/bun</string><string>run</string><string>src/index.ts</string></array>
-  <key>WorkingDirectory</key><string>/Users/you/SelfHostedAdmin/backend</string>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-</dict>
-</plist>
-```
-
-然后加载：
-
-```sh
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.selfhostedadmin.plist
-```
+Runner 在写入日志前会屏蔽机密信息，SelfHostedAdmin 从不读取 Runner 的凭据文件。GitHub 令牌保存在只有你的用户可读的文件中，仅用于调用 GitHub，不会再次显示。但作业以同一用户运行，可以读取该文件，因此请只选择需要 Runner 的仓库，并只运行可信的工作流。
 
 ## 从其他设备访问
 
-服务器**自身没有身份验证**，并且只监听 `127.0.0.1`。如需远程访问，请将其放在带身份验证的代理之后，例如 Cloudflare Tunnel 加 Cloudflare Access。切勿在没有验证的情况下公开：任何能打开它的人都能看到作业日志。安装为应用需要 HTTPS 或 localhost。
+服务器**自身没有身份验证**，并且只监听 `127.0.0.1`。如需远程访问，请将其放在带身份验证的代理之后，例如 Cloudflare Tunnel 加 Cloudflare Access。切勿在没有验证的情况下公开：任何能打开它的人都能查看作业日志并更改 Runner。安装为应用需要 HTTPS 或 localhost。
 
 ## 限制
 
-- 仅在 macOS 上测试过。只能读取作为 macOS 服务运行的 Runner 的已结束作业，Linux 上的 Runner 和用 `run.sh` 直接启动的 Runner 无法读取。
+- 仅支持 macOS。Runner 作为安装 SelfHostedAdmin 的用户的服务运行。
+- 一个 Runner 同时只能执行一个作业，因此并行数 N 就是 N 个 Runner，每个都有自己的工作目录。共用端口或工作目录之外文件的作业可能互相干扰。
+- 手动安装的 Runner 可以一键接管；接管之前不会显示其作业。
 - 依赖 Runner 的内部日志格式，Runner 更新后可能失效。
 - 只有在 SelfHostedAdmin 运行期间执行的作业才会留下日志；日志有缺失时会注明。日志保留30天，总计最多 1 GB。
 - 只有 SelfHostedAdmin 运行期间执行的作业才有缓存结果，并且仅支持日志格式与 `actions/cache` 和官方 `setup-*` 相同的 Action。
 - 无法看到排队中的作业。
-- 尚未实现 Runner 的启动、停止、注册和删除。
 
 ## 开发
 

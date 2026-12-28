@@ -1,15 +1,24 @@
 import { basename } from "node:path";
 import { createRoute, RouteHandler } from "@hono/zod-openapi";
 import { listCommandLines } from "../gateways/processes";
-import { env } from "../lib/env";
 import {
-  findRunnerDirectories,
+  listManagedRunners,
+  listRemovedRunners,
+  readAddedAt,
+  readRemoval,
+} from "../repositories/managedRunners";
+import {
   findLatestWorkerLog,
   readRunnerConfig,
   readServiceLog,
   readWorkerLog,
 } from "../repositories/runnerFiles";
-import { RunnerListSchema, RunnerResponse, RunnerStatus } from "../schemas/runner";
+import {
+  RemovedRunnerResponse,
+  RunnerListSchema,
+  RunnerResponse,
+  RunnerStatus,
+} from "../schemas/runner";
 import { detectStatus } from "../services/runners/detectStatus";
 import { findFirstJobStart } from "../services/jobs/parseServiceLog";
 import { parseWorkerLog } from "../services/runners/parseWorkerLog";
@@ -29,8 +38,9 @@ export const listRunnersRoute = createRoute({
 });
 
 export const listRunnersHandler: RouteHandler<typeof listRunnersRoute> = async (c) => {
-  const [directories, commandLines] = await Promise.all([
-    findRunnerDirectories(env.RUNNERS_ROOT),
+  const [directories, archives, commandLines] = await Promise.all([
+    listManagedRunners(),
+    listRemovedRunners(),
     listCommandLines(),
   ]);
   const runners = await Promise.all(
@@ -52,8 +62,17 @@ export const listRunnersHandler: RouteHandler<typeof listRunnersRoute> = async (
         currentJob: job ?? null,
         hasHistory: serviceLog !== "",
         firstJobAt: findFirstJobStart(serviceLog),
+        addedAt: await readAddedAt(directory),
       };
     }),
   );
-  return c.json({ runners }, 200);
+  const removed = await Promise.all(
+    archives.map(async (archive): Promise<RemovedRunnerResponse> => ({
+      id: basename(archive),
+      name: (await readRunnerConfig(archive)).agentName,
+      firstJobAt: findFirstJobStart(await readServiceLog(archive)),
+      ...(await readRemoval(archive)),
+    })),
+  );
+  return c.json({ runners, removed }, 200);
 };

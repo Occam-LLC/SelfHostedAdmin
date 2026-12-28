@@ -1,7 +1,6 @@
 import { basename } from "node:path";
 import { createRoute, RouteHandler } from "@hono/zod-openapi";
-import { env } from "../lib/env";
-import { findRunnerDirectories } from "../repositories/runnerFiles";
+import { listManagedRunners } from "../repositories/managedRunners";
 import { StorageSchema } from "../schemas/storage";
 import { measureStorage } from "../services/storage/measureStorage";
 
@@ -23,7 +22,7 @@ export const getStorageRoute = createRoute({
 });
 
 async function measureAll() {
-  const directories = await findRunnerDirectories(env.RUNNERS_ROOT);
+  const directories = await listManagedRunners();
   const items = (await Promise.all(directories.map(measureStorage))).flat();
   const runnerIds = directories.map((directory) => basename(directory));
   return { measuredAt: new Date().toISOString(), runnerIds, items };

@@ -4,7 +4,7 @@ const paths = {
   insights: "M5 20V10M12 20V4M19 20v-7",
   runners: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01",
   machine: "M5 5h14v14H5zM9 9h6v6H9zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3",
-  language: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18",
+  settings: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4h4V5zM6 15v4h4v-4z",
   panel: "M4 4h16v16H4zM9 4v16",
 } as const;
 

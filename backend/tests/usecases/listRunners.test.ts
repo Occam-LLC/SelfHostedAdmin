@@ -25,7 +25,7 @@ beforeAll(async () => {
   const starting = await install("starting");
   await mkdir(join(root, "not-a-runner"));
   commandLines.push(`${busy}/bin/Runner.Worker x`, `${starting}/bin/Runner.Worker x`);
-  vi.stubEnv("RUNNERS_ROOT", root);
+  vi.stubEnv("RUNNERS_DIR", root);
   vi.stubEnv("DATA_DIR", join(root, ".data"));
 });
 

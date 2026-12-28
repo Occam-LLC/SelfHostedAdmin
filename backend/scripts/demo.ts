@@ -1,47 +1,55 @@
 /**
  * Serves the dashboard with made-up runners, for screenshots and for trying it without a runner.
+ * A stand-in for GitHub runs next to it, so that runners can be added and removed too.
  * Run `bun run build` first, then `bun run demo`.
  */
-import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { startFakeGitHub, writeRunnerFiles } from "../tests/support/fakeGitHub";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
+const storefrontJobs = [
+  ["CI", "test", 6],
+  ["CI", "lint", 2],
+  ["Deploy", "deploy", 4],
+] as const;
+
 const runners = [
+  { repository: "acme/storefront", state: "busy", labels: [], jobs: storefrontJobs },
+  { repository: "acme/storefront", state: "busy", labels: [], jobs: storefrontJobs },
   {
-    name: "web-runner",
-    repository: "acme/storefront",
-    state: "busy",
-    jobs: [
-      ["CI", "test", 6],
-      ["CI", "lint", 2],
-      ["Deploy", "deploy", 4],
-    ],
-  },
-  {
-    name: "api-runner",
     repository: "acme/payments-api",
     state: "idle",
+    labels: [],
     jobs: [
       ["CI", "integration", 9],
       ["Release", "publish", 3],
     ],
   },
-  {
-    name: "mobile-runner",
-    repository: "acme/mobile",
-    state: "stopped",
-    jobs: [["Build", "ios", 14]],
-  },
+  { repository: "acme/mobile", state: "stopped", labels: ["ios"], jobs: [["Build", "ios", 14]] },
 ] as const;
 
 // a fixed seed keeps the demo the same from run to run
 let seed = 7;
 const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-const root = await mkdtemp(join(tmpdir(), "demo-runners-"));
+const root = await realpath(await mkdtemp(join(tmpdir(), "demo-runners-")));
+const runnersDirectory = join(root, "runners");
+const gitHub = await startFakeGitHub(root, [
+  ...new Set(runners.map(({ repository }) => repository)),
+]);
 const children: Bun.Subprocess[] = [];
 const iso = (time: number) => new Date(time).toISOString().slice(0, 19);
 const stamp = (time: number) => `${iso(time).replace("T", " ")}Z`;
@@ -80,23 +88,27 @@ const savedLogs = join(data, "logs");
 const records: Record<string, object> = {};
 
 let id = 0;
-for (const runner of runners) {
-  const directory = join(root, runner.name);
-  const logs = join(root, "Library", "Logs", runner.name);
+for (const [index, runner] of runners.entries()) {
+  const directoryName = `${runner.repository.split("/")[1]}-${index + 1}`;
+  const name = `mac-mini-${directoryName}`;
+  const registered = gitHub.register(runner.repository, name, [...runner.labels]);
+  const directory = join(runnersDirectory, directoryName);
+  const service = `actions.runner.${name}`;
+  const logs = join(root, "Library", "Logs", service);
   await mkdir(join(directory, "_diag", "pages"), { recursive: true });
-  await mkdir(join(directory, "bin"), { recursive: true });
+  writeRunnerFiles(directory, gitHub.address);
   await mkdir(logs, { recursive: true });
   await writeFile(
     join(directory, ".runner"),
     JSON.stringify({
-      agentId: 1,
-      agentName: runner.name,
+      agentId: registered.id,
+      agentName: name,
       gitHubUrl: `https://github.com/${runner.repository}`,
     }),
   );
   await writeFile(
     join(directory, ".service"),
-    join(root, "Library", "LaunchAgents", `${runner.name}.plist`),
+    join(root, "Library", "LaunchAgents", `${service}.plist`),
   );
 
   const lines = ["Current runner version: '2.339.1'"];
@@ -199,21 +211,42 @@ for (const runner of runners) {
   const programs = { busy: ["Listener", "Worker"], idle: ["Listener"], stopped: [] }[runner.state];
   for (const program of programs) {
     const argv0 = join(directory, "bin", `Runner.${program}`);
-    children.push(Bun.spawn(["sleep", "3600"], { argv0 }));
+    const child = Bun.spawn(["sleep", "3600"], { argv0 });
+    children.push(child);
+    if (program === "Listener") await writeFile(join(directory, "pid"), String(child.pid));
   }
 }
 
 await mkdir(data, { recursive: true });
 await writeFile(join(data, "caches.json"), JSON.stringify(records));
+await writeFile(join(data, "github.json"), JSON.stringify({ token: "good", login: "octocat" }));
+await writeFile(join(data, "runner-number.json"), String(runners.length));
 
 const server = Bun.spawn(["bun", "run", join(import.meta.dir, "../src/index.ts")], {
-  env: { ...process.env, RUNNERS_ROOT: root, DATA_DIR: data, PORT: process.env.PORT ?? "43111" },
+  env: {
+    ...process.env,
+    // keeps the real runners of this machine out
+    HOME: root,
+    RUNNERS_DIR: runnersDirectory,
+    DATA_DIR: data,
+    GITHUB_API_URL: gitHub.address,
+    PORT: process.env.PORT ?? "43111",
+  },
   stdout: "inherit",
   stderr: "inherit",
 });
 
 async function stop() {
   for (const child of [server, ...children]) child.kill();
+  // the ones that were added or restarted meanwhile
+  for (const name of await readdir(runnersDirectory)) {
+    const pid = await readFile(join(runnersDirectory, name, "pid"), "utf8").catch(() => "");
+    try {
+      if (pid) process.kill(Number(pid));
+    } catch {
+      // has ended already
+    }
+  }
   await rm(root, { recursive: true, force: true });
   process.exit(0);
 }

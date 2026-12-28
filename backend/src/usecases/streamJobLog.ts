@@ -1,9 +1,8 @@
 import { createRoute, RouteHandler, z } from "@hono/zod-openapi";
 import { streamSSE } from "hono/streaming";
 import { listCommandLines } from "../gateways/processes";
-import { env } from "../lib/env";
 import { findSavedLogPages } from "../repositories/jobLogs";
-import { findRunnerDirectories } from "../repositories/runnerFiles";
+import { listManagedRunners } from "../repositories/managedRunners";
 import { JobIdParamSchema } from "../schemas/job";
 import { findLastLines } from "../services/jobs/findLastLines";
 import { isJobRunning } from "../services/jobs/readJobDetail";
@@ -42,7 +41,7 @@ export const streamJobLogHandler: RouteHandler<typeof streamJobLogRoute> = async
     const send = (event: string, data: string) =>
       stream.writeSSE({ event, data: JSON.stringify(data) });
     const isRunning = async () =>
-      isJobRunning(await findRunnerDirectories(env.RUNNERS_ROOT), jobId, await listCommandLines());
+      isJobRunning(await listManagedRunners(), jobId, await listCommandLines());
     let silentReads = 0;
     try {
       await send("start", "");
