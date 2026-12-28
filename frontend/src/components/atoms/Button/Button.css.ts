@@ -4,6 +4,8 @@ import { theme } from "@configs/theme.css";
 const base = style({
   border: `1px solid ${theme.color.line}`,
   borderRadius: "8px",
+  boxSizing: "border-box",
+  minHeight: theme.control.height,
   padding: `${theme.space.xs} ${theme.space.md}`,
   background: theme.color.surface,
   color: theme.color.text,
