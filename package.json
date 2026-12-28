@@ -17,8 +17,7 @@
     "test": "bun run --filter '*' test",
     "demo": "bun run backend/scripts/demo.ts",
     "screenshots": "bun run backend/scripts/screenshots.ts",
-    "verify": "bun fmt --check && bun lint --deny-warnings . && bun check -b",
-    "typecheck": "bun run codegen && git diff --exit-code backend/openapi.json && bun run verify && bun run test && bun run build"
+    "verify": "bun fmt --check && bun lint --deny-warnings . && bun check -b"
   },
   "devDependencies": {
     "@types/bun": "^1",
