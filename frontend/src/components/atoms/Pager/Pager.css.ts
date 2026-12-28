@@ -5,7 +5,9 @@ const styles = {
   button: style({
     border: `1px solid ${theme.color.line}`,
     borderRadius: "8px",
-    padding: `${theme.space.xs} ${theme.space.md}`,
+    boxSizing: "border-box",
+    height: theme.control.height,
+    padding: `0 ${theme.space.md}`,
     background: theme.color.surface,
     color: theme.color.text,
     font: "inherit",

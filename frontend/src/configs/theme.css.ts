@@ -19,6 +19,8 @@ export const theme = createGlobalThemeContract(
     },
     space: { xs: null, sm: null, md: null, lg: null },
     radius: { md: null },
+    /** The height of what can be pressed or chosen from. */
+    control: { height: null },
     font: { sm: null, md: null, lg: null, xl: null },
   },
   (_, path) => path.join("-"),
@@ -42,6 +44,7 @@ createGlobalTheme(":root", theme, {
   },
   space: { xs: "4px", sm: "8px", md: "16px", lg: "24px" },
   radius: { md: "12px" },
+  control: { height: "36px" },
   font: { sm: "0.8125rem", md: "0.9375rem", lg: "1.125rem", xl: "1.625rem" },
 });
 

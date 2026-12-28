@@ -1,5 +1,5 @@
 import { Col } from "@components/atoms/Col";
-import { Grid } from "@components/atoms/Grid";
+import { Row } from "@components/atoms/Row";
 import { SegmentedControl } from "@components/atoms/SegmentedControl";
 import { Select } from "@components/atoms/Select";
 import { JobResult, Runner } from "@generated/api";
@@ -30,22 +30,12 @@ export function FilterBar({ filter, onChange, runners, types }: FilterBarProps) 
   );
   return (
     <Col>
-      <SegmentedControl
-        options={Object.values(Period).map((value) => ({ value, label: t.period[value] }))}
-        value={filter.period}
-        onChange={(period) => onChange({ ...filter, period })}
-      />
-      {types && (
-        <SegmentedControl<JobResult | typeof ALL>
-          options={[
-            { value: ALL, label: t.filter.anyResult },
-            ...Object.values(JobResult).map((value) => ({ value, label: t.jobResult[value] })),
-          ]}
-          value={filter.result ?? ALL}
-          onChange={(result) => onChange({ ...filter, result: result || null })}
+      <Row justify="start" wrap>
+        <SegmentedControl
+          options={Object.values(Period).map((value) => ({ value, label: t.period[value] }))}
+          value={filter.period}
+          onChange={(period) => onChange({ ...filter, period })}
         />
-      )}
-      <Grid min="card">
         <Select
           label={t.table.runner}
           options={[
@@ -69,7 +59,17 @@ export function FilterBar({ filter, onChange, runners, types }: FilterBarProps) 
             onChange={(key) => onChange({ ...filter, type: typeOptions.get(key) ?? null })}
           />
         )}
-      </Grid>
+      </Row>
+      {types && (
+        <SegmentedControl<JobResult | typeof ALL>
+          options={[
+            { value: ALL, label: t.filter.anyResult },
+            ...Object.values(JobResult).map((value) => ({ value, label: t.jobResult[value] })),
+          ]}
+          value={filter.result ?? ALL}
+          onChange={(result) => onChange({ ...filter, result: result || null })}
+        />
+      )}
     </Col>
   );
 }

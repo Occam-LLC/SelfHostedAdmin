@@ -3,7 +3,9 @@ import { theme } from "@configs/theme.css";
 
 const button = style({
   border: `1px solid ${theme.color.line}`,
-  padding: `${theme.space.xs} ${theme.space.md}`,
+  boxSizing: "border-box",
+  height: theme.control.height,
+  padding: `0 ${theme.space.md}`,
   font: "inherit",
   fontSize: theme.font.sm,
   cursor: "pointer",
