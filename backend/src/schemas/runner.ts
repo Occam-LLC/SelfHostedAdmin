@@ -1,5 +1,4 @@
 import { z } from "@hono/zod-openapi";
-import { CacheLookupSchema } from "./cache";
 
 export const RunnerStatus = { Stopped: "STOPPED", Idle: "IDLE", Busy: "BUSY" } as const;
 export type RunnerStatus = (typeof RunnerStatus)[keyof typeof RunnerStatus];
@@ -26,6 +25,8 @@ export type Step = z.infer<typeof StepSchema>;
 
 export const JobSchema = z
   .object({
+    /** Null until the worker has logged it. */
+    id: z.string().nullable(),
     name: z.string(),
     repository: z.string(),
     workflow: z.string(),
@@ -34,10 +35,6 @@ export const JobSchema = z
     startedAt: z.iso.datetime(),
     currentStep: z.string().nullable(),
     stepCount: z.number().int(),
-    /** The steps reached so far. */
-    steps: z.array(StepSchema),
-    /** Null until the job's log has been read. */
-    caches: z.array(CacheLookupSchema).nullable(),
   })
   .openapi("Job");
 export type Job = z.infer<typeof JobSchema>;
@@ -52,12 +49,12 @@ export const RunnerSchema = z
     status: z.enum(RunnerStatus).openapi("RunnerStatus"),
     currentJob: JobSchema.nullable(),
     version: z.string().nullable(),
+    /** False when the runner's service keeps no log, so its finished jobs are not known. */
+    hasHistory: z.boolean(),
+    /** When the oldest job in the runner's service log started. */
+    firstJobAt: z.iso.datetime().nullable(),
   })
   .openapi("Runner");
 export type RunnerResponse = z.infer<typeof RunnerSchema>;
 
 export const RunnerListSchema = z.object({ runners: z.array(RunnerSchema) }).openapi("RunnerList");
-
-export const RunnerIdParamSchema = z
-  .object({ runnerId: z.string().openapi({ param: { name: "runnerId", in: "path" } }) })
-  .openapi("RunnerIdParam");

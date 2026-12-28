@@ -2,15 +2,16 @@ import { basename } from "node:path";
 import { createRoute, RouteHandler } from "@hono/zod-openapi";
 import { listCommandLines } from "../gateways/processes";
 import { env } from "../lib/env";
-import { findCacheRecord } from "../repositories/cacheRecords";
 import {
   findRunnerDirectories,
-  readLatestWorkerLog,
+  findLatestWorkerLog,
   readRunnerConfig,
   readServiceLog,
+  readWorkerLog,
 } from "../repositories/runnerFiles";
-import { JobSchema, RunnerListSchema, RunnerResponse, RunnerStatus } from "../schemas/runner";
+import { RunnerListSchema, RunnerResponse, RunnerStatus } from "../schemas/runner";
 import { detectStatus } from "../services/runners/detectStatus";
+import { findFirstJobStart } from "../services/jobs/parseServiceLog";
 import { parseWorkerLog } from "../services/runners/parseWorkerLog";
 
 export const listRunnersRoute = createRoute({
@@ -36,12 +37,10 @@ export const listRunnersHandler: RouteHandler<typeof listRunnersRoute> = async (
     directories.map(async (directory): Promise<RunnerResponse> => {
       const config = await readRunnerConfig(directory);
       const status = detectStatus(directory, commandLines);
-      const log = status === RunnerStatus.Busy ? await readLatestWorkerLog(directory) : undefined;
-      const job = log && parseWorkerLog(log.name, log.text);
-      const record = job?.recordId ? await findCacheRecord(job.recordId) : undefined;
-      const versions = [
-        ...(await readServiceLog(directory)).matchAll(/runner version: '([\d.]+)'/g),
-      ];
+      const log = status === RunnerStatus.Busy ? await findLatestWorkerLog(directory) : undefined;
+      const job = log && parseWorkerLog(log.name, await readWorkerLog(directory, log));
+      const serviceLog = await readServiceLog(directory);
+      const versions = [...serviceLog.matchAll(/runner version: '([\d.]+)'/g)];
       return {
         version: versions.at(-1)?.[1] ?? null,
         id: basename(directory),
@@ -50,7 +49,9 @@ export const listRunnersHandler: RouteHandler<typeof listRunnersRoute> = async (
         agentId: config.agentId,
         gitHubUrl: config.gitHubUrl,
         status,
-        currentJob: job ? JobSchema.parse({ ...job, caches: record?.lookups ?? null }) : null,
+        currentJob: job ?? null,
+        hasHistory: serviceLog !== "",
+        firstJobAt: findFirstJobStart(serviceLog),
       };
     }),
   );

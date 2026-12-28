@@ -50,6 +50,16 @@
               "string",
               "null"
             ]
+          },
+          "hasHistory": {
+            "type": "boolean"
+          },
+          "firstJobAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
@@ -60,7 +70,9 @@
           "gitHubUrl",
           "status",
           "currentJob",
-          "version"
+          "version",
+          "hasHistory",
+          "firstJobAt"
         ]
       },
       "RunnerStatus": {
@@ -77,6 +89,12 @@
           "null"
         ],
         "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -110,12 +128,81 @@
           },
           "stepCount": {
             "type": "integer"
-          },
-          "steps": {
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "repository",
+          "workflow",
+          "runId",
+          "jobId",
+          "startedAt",
+          "currentStep",
+          "stepCount"
+        ]
+      },
+      "JobList": {
+        "type": "object",
+        "properties": {
+          "jobs": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Step"
+              "$ref": "#/components/schemas/JobRecord"
             }
+          }
+        },
+        "required": [
+          "jobs"
+        ]
+      },
+      "JobRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runnerId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/JobResult"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "workflow": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repository": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "jobUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
           },
           "caches": {
             "type": [
@@ -128,16 +215,84 @@
           }
         },
         "required": [
+          "id",
+          "runnerId",
           "name",
-          "repository",
-          "workflow",
-          "runId",
-          "jobId",
+          "result",
           "startedAt",
-          "currentStep",
-          "stepCount",
-          "steps",
+          "completedAt",
+          "workflow",
+          "repository",
+          "jobUrl",
           "caches"
+        ]
+      },
+      "JobResult": {
+        "type": "string",
+        "enum": [
+          "RUNNING",
+          "SUCCEEDED",
+          "FAILED",
+          "CANCELED",
+          "UNKNOWN"
+        ]
+      },
+      "CacheLookup": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/CacheOutcome"
+          }
+        },
+        "required": [
+          "key",
+          "outcome"
+        ]
+      },
+      "CacheOutcome": {
+        "type": "string",
+        "enum": [
+          "HIT",
+          "PARTIAL",
+          "MISS"
+        ]
+      },
+      "JobDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/JobRecord"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Step"
+                }
+              },
+              "hasLog": {
+                "type": "boolean"
+              },
+              "logIncomplete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "steps",
+              "hasLog",
+              "logIncomplete"
+            ]
+          }
         ]
       },
       "Step": {
@@ -179,122 +334,11 @@
           "UNKNOWN"
         ]
       },
-      "CacheLookup": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "outcome": {
-            "$ref": "#/components/schemas/CacheOutcome"
-          }
-        },
-        "required": [
-          "key",
-          "outcome"
-        ]
-      },
-      "CacheOutcome": {
-        "type": "string",
-        "enum": [
-          "HIT",
-          "PARTIAL",
-          "MISS"
-        ]
+      "LogText": {
+        "type": "string"
       },
       "LogStream": {
         "type": "string"
-      },
-      "JobList": {
-        "type": "object",
-        "properties": {
-          "jobs": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/JobRecord"
-            }
-          }
-        },
-        "required": [
-          "jobs"
-        ]
-      },
-      "JobRecord": {
-        "type": "object",
-        "properties": {
-          "runnerId": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "result": {
-            "$ref": "#/components/schemas/JobResult"
-          },
-          "startedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "completedAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "workflow": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "repository": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "runUrl": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uri"
-          },
-          "caches": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/CacheLookup"
-            }
-          }
-        },
-        "required": [
-          "runnerId",
-          "name",
-          "result",
-          "startedAt",
-          "completedAt",
-          "workflow",
-          "repository",
-          "runUrl",
-          "caches"
-        ]
-      },
-      "JobResult": {
-        "type": "string",
-        "enum": [
-          "RUNNING",
-          "SUCCEEDED",
-          "FAILED",
-          "CANCELED",
-          "UNKNOWN"
-        ]
       },
       "Storage": {
         "type": "object",
@@ -302,6 +346,12 @@
           "measuredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "runnerIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "items": {
             "type": "array",
@@ -312,6 +362,7 @@
         },
         "required": [
           "measuredAt",
+          "runnerIds",
           "items"
         ]
       },
@@ -414,40 +465,6 @@
         }
       }
     },
-    "/api/runners/{runnerId}/log": {
-      "get": {
-        "operationId": "streamRunnerLog",
-        "tags": [
-          "Runners"
-        ],
-        "summary": "Stream the log of the job a runner is running",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "runnerId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Server-sent events: `job` when a job starts, `log` with appended text",
-            "content": {
-              "text/event-stream": {
-                "schema": {
-                  "$ref": "#/components/schemas/LogStream"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No runner has this id"
-          }
-        }
-      }
-    },
     "/api/jobs": {
       "get": {
         "operationId": "listJobs",
@@ -462,6 +479,108 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/JobList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{jobId}": {
+      "get": {
+        "operationId": "getJob",
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Get one job with its steps and caches",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "jobId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No worker log of this job remains"
+          }
+        }
+      }
+    },
+    "/api/jobs/{jobId}/log": {
+      "get": {
+        "operationId": "getJobLog",
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Get the whole recorded log of a job as plain text",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "jobId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The log",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogText"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No log was recorded for this job"
+          }
+        }
+      }
+    },
+    "/api/jobs/{jobId}/log/stream": {
+      "get": {
+        "operationId": "streamJobLog",
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Stream the recorded log of a job, and what is added while it runs",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+            },
+            "required": true,
+            "name": "jobId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-sent events: `start`, then `log` with the last 5,000 lines and appended text, and `end` once the job is over",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogStream"
                 }
               }
             }

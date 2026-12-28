@@ -1,7 +1,8 @@
 const paths = {
   overview: "M3 11 12 3l9 8M5 10v10h14V10",
-  history: "M4 6h16M4 12h16M4 18h16",
+  jobs: "M4 6h16M4 12h16M4 18h16",
   insights: "M5 20V10M12 20V4M19 20v-7",
+  runners: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01",
   machine: "M5 5h14v14H5zM9 9h6v6H9zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3",
   panel: "M4 4h16v16H4zM9 4v16",
 } as const;

@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import { createRoute, RouteHandler } from "@hono/zod-openapi";
 import { env } from "../lib/env";
 import { findRunnerDirectories } from "../repositories/runnerFiles";
@@ -24,7 +25,8 @@ export const getStorageRoute = createRoute({
 async function measureAll() {
   const directories = await findRunnerDirectories(env.RUNNERS_ROOT);
   const items = (await Promise.all(directories.map(measureStorage))).flat();
-  return { measuredAt: new Date().toISOString(), items };
+  const runnerIds = directories.map((directory) => basename(directory));
+  return { measuredAt: new Date().toISOString(), runnerIds, items };
 }
 
 let latest: { startedAt: number; result: ReturnType<typeof measureAll> } | undefined;

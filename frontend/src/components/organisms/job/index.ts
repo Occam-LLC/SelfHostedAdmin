@@ -1,5 +1,9 @@
+export { HistoryGap } from "./HistoryGap";
 export { JobSummary } from "./JobSummary";
 export { JobChart } from "./JobChart";
 export { JobTypeTable } from "./JobTypeTable";
-export { JobHistory } from "./JobHistory";
+export { JobTable } from "./JobTable";
+export { JobProgress } from "./JobProgress";
+export { JobLog } from "./JobLog";
+export { RunningJobs } from "./RunningJobs";
 export { HourChart } from "./HourChart";

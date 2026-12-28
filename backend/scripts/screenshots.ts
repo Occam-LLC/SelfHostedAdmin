@@ -18,7 +18,7 @@ const shots = [
   { name: "overview.ko", path: "/", locale: "ko" },
   { name: "runner", path: "/runners/web-runner", locale: "en" },
   { name: "insights", path: "/insights", locale: "en" },
-  { name: "history", path: "/history", locale: "en" },
+  { name: "jobs", path: "/jobs", locale: "en" },
 ];
 
 const profile = await mkdtemp(join(tmpdir(), "screenshots-"));
@@ -70,7 +70,15 @@ await send("Emulation.setDeviceMetricsOverride", {
 await send("Page.navigate", { url: app });
 await Bun.sleep(1000);
 
-for (const { name, path, locale } of shots) {
+const { runners } = (await (await fetch(`${app}/api/runners`)).json()) as {
+  runners: { currentJob: { id: string } | null }[];
+};
+const runningJob = runners.find((runner) => runner.currentJob)!.currentJob!.id;
+
+for (const { name, path, locale } of [
+  ...shots,
+  { name: "job", path: `/jobs/${runningJob}`, locale: "en" },
+]) {
   await send("Runtime.evaluate", {
     expression: `localStorage.setItem("locale", "${locale}"); localStorage.setItem("sidebar", "1")`,
   });

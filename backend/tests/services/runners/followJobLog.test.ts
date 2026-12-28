@@ -29,7 +29,12 @@ afterEach(async () => {
 
 describe("followJobLog", () => {
   it("returns nothing before any job has run", async () => {
-    expect(await log.read()).toEqual({ previousText: "", jobRecordId: undefined, text: "" });
+    expect(await log.read()).toEqual({
+      previousText: "",
+      previousRead: false,
+      jobRecordId: undefined,
+      text: "",
+    });
   });
 
   it("returns only what was appended, across pages in numeric order", async () => {
@@ -72,6 +77,7 @@ describe("followJobLog", () => {
 
     expect(await log.read()).toEqual({
       previousText: "end\n",
+      previousRead: true,
       jobRecordId: second,
       text: "next\n",
     });

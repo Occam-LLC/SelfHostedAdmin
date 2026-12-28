@@ -1,36 +1,93 @@
-import { useI18n } from "@i18n";
+import { Link } from "wouter";
+import { Badge } from "@components/atoms/Badge";
+import { Card } from "@components/atoms/Card";
+import { Col } from "@components/atoms/Col";
 import { Grid } from "@components/atoms/Grid";
+import { Row } from "@components/atoms/Row";
 import { Text } from "@components/atoms/Text";
-import { JobHistory, JobTypeTable } from "@components/organisms/job";
-import { JobProgress, RunnerList, RunnerLog } from "@components/organisms/runner";
+import { HistoryGap, JobTable, RunningJobs } from "@components/organisms/job";
+import { StorageBreakdown } from "@components/organisms/runner";
+import { runnerStatuses } from "@configs/runnerStatuses";
+import { JobResult, RunnerStatus } from "@generated/api";
+import { useI18n } from "@i18n";
+import { filterJobs, insightsHref, jobsHref } from "@utils/jobFilter";
+import { Period } from "@utils/jobStats";
 import { DataGate } from "../DataGate";
+import { NotFound } from "../NotFound";
 
 interface RunnerDetailProps {
   runnerId: string;
 }
 
-/** One runner: the job it runs, its live log and track record. */
+const RECENT = 5;
+
+/** One runner itself: its state, its registration and its disk use. Jobs are only linked. */
 export function RunnerDetail({ runnerId }: RunnerDetailProps) {
   const { t } = useI18n();
   return (
     <DataGate>
       {({ runners, jobs, now }) => {
-        const wanted = new Set([runnerId]);
-        const selected = runners.filter((runner) => wanted.has(runner.id));
-        const own = jobs.filter((job) => wanted.has(job.runnerId));
-        if (selected.length === 0) return <Text color="muted">{t.state.noRunners}</Text>;
+        const runner = runners.find(({ id }) => id === runnerId);
+        if (!runner) return <NotFound list={{ href: "/runners", name: "runners" }} />;
+        const all = { runnerId, period: Period.Month };
+        const recent = filterJobs(jobs, all, now)
+          .filter((job) => job.result !== JobResult.RUNNING)
+          .slice(0, RECENT);
+        const facts = [
+          {
+            label: t.runner.target,
+            value: (
+              <a href={runner.gitHubUrl} target="_blank" rel="noreferrer">
+                {new URL(runner.gitHubUrl).pathname.slice(1)}
+              </a>
+            ),
+          },
+          { label: t.runner.version, value: runner.version ?? "—" },
+          { label: t.runner.directory, value: runner.directory },
+        ];
         return (
           <>
-            <Grid min="card">
-              <RunnerList runners={selected} jobs={own} now={now} />
-            </Grid>
-            {selected.map(
-              ({ id, currentJob }) =>
-                currentJob && <JobProgress key={id} job={currentJob} now={now} />,
+            <Card>
+              <Col gap="md">
+                <Row>
+                  <Text size="lg">{runner.name}</Text>
+                  <Badge color={runnerStatuses[runner.status].color}>
+                    {t.runnerStatus[runner.status]}
+                  </Badge>
+                </Row>
+                <Grid min="tile">
+                  {facts.map((fact) => (
+                    <Col key={fact.label} gap="xs">
+                      <Text size="sm" color="muted">
+                        {fact.label}
+                      </Text>
+                      <Text>{fact.value}</Text>
+                    </Col>
+                  ))}
+                </Grid>
+              </Col>
+            </Card>
+            {runner.status === RunnerStatus.BUSY && (
+              <RunningJobs runners={[runner]} jobs={jobs} now={now} />
             )}
-            <RunnerLog runnerId={runnerId} />
-            <JobTypeTable jobs={own} now={now} />
-            <JobHistory title={t.table.runHistory} jobs={own} now={now} />
+            <StorageBreakdown runnerId={runnerId} />
+            <Card>
+              <Col gap="md">
+                <Row>
+                  <Text size="lg">{t.runner.recentJobs}</Text>
+                  <Row justify="start" gap="md">
+                    <Text size="sm">
+                      <Link href={insightsHref(all)}>{t.nav.insights}</Link>
+                    </Text>
+                    <Text size="sm">
+                      <Link href={jobsHref(all)}>{t.runner.allJobs}</Link>
+                    </Text>
+                  </Row>
+                </Row>
+                <HistoryGap runners={[runner]} />
+                <JobTable jobs={recent} runners={runners} now={now} />
+              </Col>
+            </Card>
           </>
         );
       }}

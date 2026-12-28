@@ -29,7 +29,13 @@ export function AlertList({ runners, jobs, now }: AlertListProps) {
   return (
     <Card>
       <Col>
-        {alerts.length === 0 && (
+        {!system.data && (
+          // without it, a full disk would go unnoticed
+          <Text color="muted">
+            {`${t.nav.machine}: ${system.error ? t.state.loadFailed : t.state.loading}`}
+          </Text>
+        )}
+        {alerts.length === 0 && system.data && (
           <Row>
             <Text>{t.alerts.none}</Text>
             <Badge color="ok">{t.alerts.healthy}</Badge>

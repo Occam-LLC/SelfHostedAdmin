@@ -20,5 +20,10 @@ export const StorageItemSchema = z
 export type StorageItem = z.infer<typeof StorageItemSchema>;
 
 export const StorageSchema = z
-  .object({ measuredAt: z.iso.datetime(), items: z.array(StorageItemSchema) })
+  .object({
+    measuredAt: z.iso.datetime(),
+    /** The runners that were measured. One without items has an empty work folder. */
+    runnerIds: z.array(z.string()),
+    items: z.array(StorageItemSchema),
+  })
   .openapi("Storage");

@@ -3,7 +3,7 @@ import { theme } from "@configs/theme.css";
 
 const styles = {
   root: style({
-    height: "65vh",
+    maxHeight: "65vh",
     overflow: "auto",
     margin: 0,
     padding: theme.space.md,

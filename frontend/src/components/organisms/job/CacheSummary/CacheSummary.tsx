@@ -6,19 +6,11 @@ interface CacheSummaryProps {
   caches: CacheLookup[] | null;
 }
 
-/** How many of a job's caches were found, with the keys on hover. */
+/** How many of a job's caches were found, partial hits included. The keys are on the job's own screen. */
 export function CacheSummary({ caches }: CacheSummaryProps) {
   const { t } = useI18n();
   if (!caches) return "—";
   if (caches.length === 0) return t.cache.unused;
   const misses = caches.filter((cache) => cache.outcome === CacheOutcome.MISS).length;
-  return (
-    <span
-      title={caches
-        .map((cache) => `${t.cache.outcome[cache.outcome]}  ${cache.key ?? t.cache.unnamed}`)
-        .join("\n")}
-    >
-      {t.cache.summary(caches.length - misses, misses)}
-    </span>
-  );
+  return t.cache.summary(caches.length - misses, misses);
 }

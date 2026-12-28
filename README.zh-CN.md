@@ -15,28 +15,32 @@
 
 ## 功能
 
-- **概览** — 告警（Runner 停止、作业明显慢于平常、失败、磁盘将满）、每个 Runner 的当前步骤与进度，以及最近24小时的情况
-- 运行中作业已执行的**步骤**（结果与耗时），以及**缓存**命中与未命中
-- 运行中作业的**实时日志**
-- 可按时间范围和结果筛选的**历史记录**，并链接到 GitHub 上的运行页面
-- **分析** — 每个作业的成功率、耗时中位数、最长与总时间，以及繁忙时段
-- **主机** — CPU 负载、内存、磁盘、Runner 占用的空间和各 Runner 的安装位置
+- **概览** — 告警（Runner 停止、作业明显慢于平常、失败、磁盘将满）、运行中的作业及其当前步骤，以及最近24小时的情况
+- **作业列表** — 最近30天的全部作业，每页25条，可按时间范围、结果、Runner 和作业种类筛选
+- **作业详情** — 各步骤的结果与耗时、缓存命中与未命中，以及该作业自己的**日志**（运行时实时更新，结束后保留30天）
+- **分析** — 每种作业的成功率、耗时中位数、最长与总时间，以及繁忙时段
+- **Runner** — 状态、注册目标、版本和磁盘占用明细
+- **主机** — CPU 负载、内存、磁盘，以及每个 Runner 的占用
 - 支持 English、日本語、简体中文、한국어（默认英语）
 - 可安装为应用（PWA），深色主题
 
 ## 截图
 
-### Runner 详情与实时日志
+### 作业详情
 
-![Runner 详情与实时日志](docs/screenshots/runner.png)
+![作业详情](docs/screenshots/job.png)
+
+### 作业列表
+
+![作业列表](docs/screenshots/jobs.png)
 
 ### 分析
 
 ![分析](docs/screenshots/insights.png)
 
-### 历史
+### Runner 详情
 
-![历史](docs/screenshots/history.png)
+![Runner 详情](docs/screenshots/runner.png)
 
 所有截图均使用虚构的演示数据。
 
@@ -54,11 +58,11 @@ bun run start
 
 打开 http://localhost:43110。
 
-| 环境变量       | 默认值               | 说明                        |
-| -------------- | -------------------- | --------------------------- |
-| `PORT`         | `43110`              | 监听端口                    |
-| `RUNNERS_ROOT` | 用户主目录           | 在其直接子目录中查找 Runner |
-| `DATA_DIR`     | `~/.selfhostedadmin` | 历史作业缓存结果的保存位置  |
+| 环境变量       | 默认值               | 说明                         |
+| -------------- | -------------------- | ---------------------------- |
+| `PORT`         | `43110`              | 监听端口                     |
+| `RUNNERS_ROOT` | 用户主目录           | 在其直接子目录中查找 Runner  |
+| `DATA_DIR`     | `~/.selfhostedadmin` | 作业日志和缓存结果的保存位置 |
 
 ## 工作原理
 
@@ -68,7 +72,7 @@ bun run start
 | 运行或停止、忙碌或空闲      | `Runner.Listener` / `Runner.Worker` 进程  |
 | 作业历史与结果              | 服务的 `stdout.log`                       |
 | 当前作业与步骤              | `_diag/Worker_*.log`                      |
-| 实时日志                    | `_diag/pages/`                            |
+| 作业日志                    | `_diag/pages/`（作业运行时复制）          |
 | 缓存命中与未命中            | `_diag/pages/`（作业运行时记录）          |
 | Runner 磁盘占用             | 对各工作目录执行 `du`（最多每10分钟一次） |
 
@@ -105,9 +109,9 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.selfhostedad
 
 ## 限制
 
-- 仅在 macOS 上测试过。在 Linux 上暂时无法读取作业历史。
+- 仅在 macOS 上测试过。只能读取作为 macOS 服务运行的 Runner 的已结束作业，Linux 上的 Runner 和用 `run.sh` 直接启动的 Runner 无法读取。
 - 依赖 Runner 的内部日志格式，Runner 更新后可能失效。
-- 不保存日志：作业结束后请到 GitHub 查看。
+- 只有在 SelfHostedAdmin 运行期间执行的作业才会留下日志；日志有缺失时会注明。日志保留30天，总计最多 1 GB。
 - 只有 SelfHostedAdmin 运行期间执行的作业才有缓存结果，并且仅支持日志格式与 `actions/cache` 和官方 `setup-*` 相同的 Action。
 - 无法看到排队中的作业。
 - 尚未实现 Runner 的启动、停止、注册和删除。

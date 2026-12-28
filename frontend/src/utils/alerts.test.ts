@@ -6,6 +6,7 @@ const now = Date.parse("2026-01-02T12:00:00Z");
 const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
 
 const record = (result: JobResult, minutes: number) => ({
+  id: null,
   runnerId: "a",
   name: "test",
   result,
@@ -13,7 +14,7 @@ const record = (result: JobResult, minutes: number) => ({
   completedAt: at(100 - minutes),
   workflow: "CI",
   repository: "o/r",
-  runUrl: null,
+  jobUrl: null,
   caches: null,
 });
 
@@ -24,11 +25,14 @@ const runner = (status: RunnerStatus, runningFor?: number) => ({
   agentId: 1,
   gitHubUrl: "https://github.com/o/r",
   version: null,
+  hasHistory: true,
+  firstJobAt: null,
   status,
   currentJob:
     runningFor === undefined
       ? null
       : {
+          id: "job-1",
           name: "test",
           repository: "o/r",
           workflow: "CI",
@@ -37,8 +41,6 @@ const runner = (status: RunnerStatus, runningFor?: number) => ({
           startedAt: at(runningFor),
           currentStep: null,
           stepCount: 0,
-          steps: [],
-          caches: null,
         },
 });
 
@@ -62,6 +64,19 @@ test("reports a job that runs far longer than usual", () => {
 
   expect(findAlerts([runner(RunnerStatus.BUSY, 8)], history, undefined, now)).toEqual([]);
   expect(findAlerts([runner(RunnerStatus.BUSY, 11)], history, undefined, now)).toHaveLength(1);
+});
+
+test("opens what each alert is about", () => {
+  const history = [record(JobResult.SUCCEEDED, 5), record(JobResult.FAILED, 5)];
+  const hrefs = (status: RunnerStatus, runningFor?: number) =>
+    findAlerts([runner(status, runningFor)], history, disk(95), now).map((alert) => alert.href);
+
+  expect(hrefs(RunnerStatus.STOPPED)).toEqual([
+    "/machine",
+    "/runners/a",
+    "/jobs?period=DAY&result=FAILED",
+  ]);
+  expect(hrefs(RunnerStatus.BUSY, 11)).toContain("/jobs/job-1");
 });
 
 test("puts critical problems first", () => {

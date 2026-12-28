@@ -1,29 +1,33 @@
-import { useI18n } from "@i18n";
-import { useState } from "react";
-import { Row } from "@components/atoms/Row";
-import { SegmentedControl } from "@components/atoms/SegmentedControl";
+import { useSearchParams } from "wouter";
 import { HourChart, JobChart, JobSummary, JobTypeTable } from "@components/organisms/job";
-import { Period, periodStart } from "@utils/jobStats";
+import { filterJobs, readFilter, writeFilter } from "@utils/jobFilter";
 import { DataGate } from "../DataGate";
+import { FilterBar } from "../FilterBar";
 
-/** Which jobs are slow or fail, and when the runners are busy. */
+/** Which kinds of job are slow or fail, and when the runners are busy. */
 export function Insights() {
-  const { t } = useI18n();
-  const options = Object.values(Period).map((value) => ({ value, label: t.period[value] }));
-  const [period, setPeriod] = useState<Period>(Period.Week);
+  const [params, setParams] = useSearchParams();
+  // only the conditions this screen shows
+  const filter = { ...readFilter(params), result: null, type: null };
   return (
     <DataGate>
       {({ runners, jobs, now }) => {
-        const from = periodStart(period, now);
-        const matched = jobs.filter((job) => Date.parse(job.startedAt) >= from);
+        const matched = filterJobs(jobs, filter, now);
         return (
           <>
-            <Row>
-              <SegmentedControl options={options} value={period} onChange={setPeriod} />
-            </Row>
-            <JobSummary jobs={matched} runners={runners.length} from={from} now={now} />
-            <JobTypeTable jobs={matched} now={now} />
-            <JobChart jobs={matched} period={period} now={now} />
+            <FilterBar
+              filter={filter}
+              onChange={(next) => setParams(writeFilter(next), { replace: true })}
+              runners={runners}
+            />
+            <JobSummary
+              jobs={jobs}
+              filter={filter}
+              runners={runners.filter(({ id }) => !filter.runnerId || id === filter.runnerId)}
+              now={now}
+            />
+            <JobTypeTable jobs={jobs} filter={filter} now={now} />
+            <JobChart jobs={matched} period={filter.period} now={now} />
             <HourChart jobs={matched} now={now} />
           </>
         );

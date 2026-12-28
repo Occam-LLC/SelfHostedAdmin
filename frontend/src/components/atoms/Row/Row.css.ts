@@ -3,9 +3,13 @@ import { theme } from "@configs/theme.css";
 
 const styles = {
   root: style({ display: "flex", flexDirection: "row", alignItems: "center" }),
-  justify: styleVariants({ between: "space-between", start: "flex-start" }, (justifyContent) => ({
-    justifyContent,
-  })),
+  wrap: style({ flexWrap: "wrap" }),
+  justify: styleVariants(
+    { between: "space-between", start: "flex-start", center: "center" },
+    (justifyContent) => ({
+      justifyContent,
+    }),
+  ),
   gap: styleVariants(theme.space, (gap) => ({ gap })),
 };
 
