@@ -6,3 +6,4 @@ export { Runners } from "./Runners";
 export { RunnerDetail } from "./RunnerDetail";
 export { Machine } from "./Machine";
 export { NotFound } from "./NotFound";
+export { Settings } from "./Settings";

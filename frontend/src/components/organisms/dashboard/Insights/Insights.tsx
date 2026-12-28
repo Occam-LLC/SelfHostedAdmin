@@ -11,19 +11,20 @@ export function Insights() {
   const filter = { ...readFilter(params), result: null, type: null };
   return (
     <DataGate>
-      {({ runners, jobs, now }) => {
+      {({ runners, removed, jobs, now }) => {
+        const all = [...runners, ...removed];
         const matched = filterJobs(jobs, filter, now);
         return (
           <>
             <FilterBar
               filter={filter}
               onChange={(next) => setParams(writeFilter(next), { replace: true })}
-              runners={runners}
+              runners={all}
             />
             <JobSummary
               jobs={jobs}
               filter={filter}
-              runners={runners.filter(({ id }) => !filter.runnerId || id === filter.runnerId)}
+              runners={all.filter(({ id }) => !filter.runnerId || id === filter.runnerId)}
               now={now}
             />
             <JobTypeTable jobs={jobs} filter={filter} now={now} />

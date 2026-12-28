@@ -4,6 +4,7 @@ import { CardLink } from "@components/atoms/CardLink";
 import { Col } from "@components/atoms/Col";
 import { Row } from "@components/atoms/Row";
 import { Text } from "@components/atoms/Text";
+import { useManagement } from "@components/organisms/management";
 import { JobRecord, Runner, useGetSystem } from "@generated/api";
 import { Dictionary, useI18n } from "@i18n";
 import { Alert, AlertKind, findAlerts } from "@utils/alerts";
@@ -24,7 +25,8 @@ const severities = {
 export function AlertList({ runners, jobs, now }: AlertListProps) {
   const { t } = useI18n();
   const system = useGetSystem({ query: { refetchInterval: 5000 } });
-  const alerts = findAlerts(runners, jobs, system.data?.data, now);
+  const { management } = useManagement();
+  const alerts = findAlerts(runners, jobs, system.data?.data, now, management);
 
   return (
     <Card>
@@ -66,5 +68,9 @@ function describe(alert: Alert, t: Dictionary) {
       return t.alerts.failures(alert.count);
     case AlertKind.Disk:
       return t.alerts.disk;
+    case AlertKind.Change:
+      return t.alerts.change;
+    case AlertKind.Unmanaged:
+      return t.alerts.unmanaged(alert.count);
   }
 }

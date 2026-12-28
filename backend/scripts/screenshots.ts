@@ -16,7 +16,8 @@ const shots = [
   { name: "overview.ja", path: "/", locale: "ja" },
   { name: "overview.zh-CN", path: "/", locale: "zh-CN" },
   { name: "overview.ko", path: "/", locale: "ko" },
-  { name: "runner", path: "/runners/web-runner", locale: "en" },
+  { name: "runners", path: "/runners", locale: "en" },
+  { name: "runner", path: "/runners/storefront-1", locale: "en" },
   { name: "insights", path: "/insights", locale: "en" },
   { name: "jobs", path: "/jobs", locale: "en" },
 ];
@@ -30,6 +31,8 @@ const chrome = Bun.spawn(
   [
     chromePath,
     "--headless",
+    // Chrome refuses to start as root with its sandbox on
+    ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []),
     "--disable-gpu",
     "--hide-scrollbars",
     "--remote-debugging-port=9340",

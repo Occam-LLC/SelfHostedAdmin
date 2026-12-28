@@ -1,4 +1,4 @@
-import { JobRecord, JobResult, Runner } from "@generated/api";
+import { JobRecord, JobResult, RemovedRunner, Runner } from "@generated/api";
 
 /** What makes jobs the same kind. Workflow and repository are null when their log is gone. */
 export type JobType = Pick<JobRecord, "repository" | "workflow" | "name">;
@@ -48,13 +48,18 @@ export function summarize(jobs: JobRecord[], now: number) {
   };
 }
 
+/** When a runner was on this machine. */
+export type RunnerPresence = Pick<Runner, "firstJobAt" | "addedAt"> &
+  Partial<Pick<RemovedRunner, "removedAt">>;
+
 /**
  * The share of time the runners were running jobs.
  * Measured from the first job the runners ever recorded when that is within the period.
+ * A runner counts only while it is there, so that adding one does not change the past.
  */
 export function utilization(
   jobs: JobRecord[],
-  runners: Pick<Runner, "firstJobAt">[],
+  runners: RunnerPresence[],
   from: number,
   now: number,
 ) {
@@ -64,7 +69,13 @@ export function utilization(
   const busy = jobs
     .filter((job) => job.completedAt || job.result === JobResult.RUNNING)
     .reduce((sum, job) => sum + durationOf(job, now), 0);
-  return Math.min(1, busy / Math.max(1, (now - since) * runners.length));
+  const present = runners.reduce((sum, { firstJobAt, addedAt, removedAt }) => {
+    // one that was registered again has jobs from before
+    const added = Math.min(Date.parse(addedAt), firstJobAt ? Date.parse(firstJobAt) : Infinity);
+    const end = removedAt ? Date.parse(removedAt) : now;
+    return sum + Math.max(0, end - Math.max(since, added));
+  }, 0);
+  return Math.min(1, busy / Math.max(1, present));
 }
 
 /**

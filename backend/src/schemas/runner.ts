@@ -53,8 +53,27 @@ export const RunnerSchema = z
     hasHistory: z.boolean(),
     /** When the oldest job in the runner's service log started. */
     firstJobAt: z.iso.datetime().nullable(),
+    /** When the runner was registered. */
+    addedAt: z.iso.datetime(),
   })
   .openapi("Runner");
 export type RunnerResponse = z.infer<typeof RunnerSchema>;
 
-export const RunnerListSchema = z.object({ runners: z.array(RunnerSchema) }).openapi("RunnerList");
+/** A runner that is gone, whose jobs stay in the history for 30 days. */
+export const RemovedRunnerSchema = RunnerSchema.pick({
+  id: true,
+  name: true,
+  firstJobAt: true,
+  addedAt: true,
+})
+  .extend({ removedAt: z.iso.datetime() })
+  .openapi("RemovedRunner");
+export type RemovedRunnerResponse = z.infer<typeof RemovedRunnerSchema>;
+
+export const RunnerListSchema = z
+  .object({ runners: z.array(RunnerSchema), removed: z.array(RemovedRunnerSchema) })
+  .openapi("RunnerList");
+
+export const RunnerIdParamSchema = z.object({
+  runnerId: z.string().openapi({ param: { name: "runnerId", in: "path" } }),
+});

@@ -1,0 +1,165 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { arch, platform } from "node:os";
+import { join } from "node:path";
+
+const os = platform() === "darwin" ? "osx" : "linux";
+const architecture = arch() === "arm64" ? "arm64" : "x64";
+const filename = `actions-runner-${os}-${architecture}-1.0.0.tar.gz`;
+
+// registers with the fake GitHub, and leaves the same files as the real one
+const configScript = `#!/bin/bash
+labels=""; group=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    --url) url=$2; shift ;;
+    --name) name=$2; shift ;;
+    --labels) labels=$2; shift ;;
+    --runnergroup) group=$2; shift ;;
+  esac
+  shift
+done
+id=$(curl -sf --noproxy '*' "$(cat api)/register?token=$ACTIONS_RUNNER_INPUT_TOKEN&url=$url&name=$name&labels=$labels&group=$group") || { echo "registration refused"; exit 1; }
+echo "{\\"agentId\\": $id, \\"agentName\\": \\"$name\\", \\"gitHubUrl\\": \\"$url\\"}" > .runner
+echo "$PATH" > .path
+`;
+
+// stands in for launchd with a process of the same name as the real one
+const serviceScript = `#!/bin/bash
+name=$(sed 's/.*"agentName": "\\([^"]*\\)".*/\\1/' .runner)
+plist="$HOME/Library/LaunchAgents/actions.runner.$name.plist"
+stop() { [ -f pid ] && kill $(cat pid); rm -f pid; }
+case $1 in
+  install)
+    mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs/actions.runner.$name"
+    echo "<key>WorkingDirectory</key><string>$PWD</string>" > "$plist"
+    echo "$plist" > .service ;;
+  start)
+    [ -f refuse-start ] && { echo "launchd said no"; exit 1; }
+    program="$PWD/bin/Runner.Listener"
+    (exec -a "$program" sleep 3600) > /dev/null 2>&1 &
+    echo $! > pid ;;
+  stop) stop ;;
+  uninstall) stop; rm -f "$plist" .service ;;
+esac
+`;
+
+type FakeRunner = {
+  /** `owner/repository` */
+  target: string;
+  id: number;
+  name: string;
+  status: string;
+  busy: boolean;
+  runner_group_id: number;
+  labels: { name: string; type: string }[];
+};
+
+/** Builds the files of a runner package in `directory`. */
+export function writeRunnerFiles(directory: string, apiUrl: string) {
+  mkdirSync(join(directory, "bin"), { recursive: true });
+  writeFileSync(join(directory, "api"), apiUrl);
+  for (const [name, script] of [
+    ["config.sh", configScript],
+    ["svc.sh", serviceScript],
+  ] as const) {
+    writeFileSync(join(directory, name), script);
+    chmodSync(join(directory, name), 0o755);
+  }
+}
+
+/** Starts a GitHub that knows some repositories and the token `good`. */
+export async function startFakeGitHub(root: string, targets = ["owner/repo"]) {
+  const state = {
+    runners: [] as FakeRunner[],
+    online: true,
+    checksum: undefined as string | undefined,
+    requests: [] as string[],
+  };
+  let nextId = 1;
+  const register = (target: string, name: string, labels: string[]) => {
+    const runner: FakeRunner = {
+      target,
+      id: nextId++,
+      name,
+      status: state.online ? "online" : "offline",
+      busy: false,
+      runner_group_id: 1,
+      labels: [
+        ...["self-hosted", "macOS", "ARM64"].map((label) => ({ name: label, type: "read-only" })),
+        ...labels.map((label) => ({ name: label, type: "custom" })),
+      ],
+    };
+    state.runners.push(runner);
+    return runner;
+  };
+
+  const files = join(root, "package");
+  const archive = join(root, filename);
+
+  const server = createServer((request, response) => {
+    const url = new URL(request.url ?? "/", "http://localhost");
+    const send = (status: number, body?: unknown) => {
+      response.writeHead(status, { "Content-Type": "application/json" });
+      response.end(body === undefined ? undefined : JSON.stringify(body));
+    };
+    state.requests.push(`${request.method} ${url.pathname}`);
+    if (url.pathname === "/package") return response.end(readFileSync(archive));
+    if (url.pathname === "/register") {
+      if (url.searchParams.get("token") !== "registration") return send(404);
+      const target = (url.searchParams.get("url") ?? "").replace("https://github.com/", "");
+      const labels = url.searchParams.get("labels")?.split(",").filter(Boolean) ?? [];
+      return send(200, register(target, url.searchParams.get("name") ?? "", labels).id);
+    }
+    if (request.headers.authorization !== "Bearer good") {
+      return send(401, { message: "Bad credentials" });
+    }
+    if (url.pathname === "/user") return send(200, { login: "octocat" });
+    if (url.pathname === "/user/repos") {
+      return send(200, [
+        ...targets.map((target) => ({
+          html_url: `https://github.com/${target}`,
+          permissions: { admin: true },
+        })),
+        { html_url: "https://github.com/owner/other", permissions: { admin: false } },
+      ]);
+    }
+    const target = targets.find((item) => url.pathname.startsWith(`/repos/${item}/`));
+    if (!target) return send(404, { message: "Not Found" });
+    const base = `/repos/${target}/actions/runners`;
+    if (url.pathname === base) {
+      return send(200, { runners: state.runners.filter((item) => item.target === target) });
+    }
+    if (url.pathname === `${base}/registration-token`) return send(201, { token: "registration" });
+    if (url.pathname === `${base}/downloads`) {
+      return send(200, [
+        {
+          os,
+          architecture,
+          filename,
+          download_url: `${address}/package`,
+          sha256_checksum: state.checksum,
+        },
+      ]);
+    }
+    const id = Number(url.pathname.slice(base.length + 1));
+    if (request.method === "DELETE" && url.pathname.startsWith(`${base}/`) && id) {
+      const runner = state.runners.find((item) => item.id === id);
+      if (runner?.busy) return send(422, { message: "Runner is busy" });
+      state.runners = state.runners.filter((item) => item.id !== id);
+      return send(runner ? 204 : 404);
+    }
+    return send(404, { message: "Not Found" });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as { port: number };
+  const address = `http://127.0.0.1:${port}`;
+
+  writeRunnerFiles(files, address);
+  execFileSync("tar", ["czf", archive, "-C", files, "."]);
+  state.checksum = createHash("sha256").update(readFileSync(archive)).digest("hex");
+
+  return { address, state, register, close: () => server.close() };
+}

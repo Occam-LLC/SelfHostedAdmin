@@ -35,7 +35,7 @@ export function Jobs() {
   const filter = readFilter(params);
   return (
     <DataGate>
-      {({ runners, jobs, now }) => {
+      {({ runners, removed, jobs, now }) => {
         const wanted = Number(params.get("page"));
         // later pages stay as they were when they were opened, or new jobs would push rows along
         const at = (wanted > 1 && Number(params.get("at"))) || null;
@@ -55,7 +55,7 @@ export function Jobs() {
               filter={filter}
               // other conditions start over at the first page
               onChange={(next) => setParams(writeFilter(next), { replace: true })}
-              runners={runners}
+              runners={[...runners, ...removed]}
               types={groupByType(jobs, now)}
             />
             <Card>
@@ -71,7 +71,7 @@ export function Jobs() {
                 <HistoryGap
                   runners={runners.filter(({ id }) => !filter.runnerId || id === filter.runnerId)}
                 />
-                <JobTable jobs={items} runners={runners} now={now} />
+                <JobTable jobs={items} runners={runners} removed={removed} now={now} />
                 {pages > 1 && (
                   <Pager
                     page={page}

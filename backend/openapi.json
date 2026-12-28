@@ -14,10 +14,17 @@
             "items": {
               "$ref": "#/components/schemas/Runner"
             }
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RemovedRunner"
+            }
           }
         },
         "required": [
-          "runners"
+          "runners",
+          "removed"
         ]
       },
       "Runner": {
@@ -60,6 +67,10 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "addedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -72,7 +83,8 @@
           "currentJob",
           "version",
           "hasHistory",
-          "firstJobAt"
+          "firstJobAt",
+          "addedAt"
         ]
       },
       "RunnerStatus": {
@@ -140,6 +152,326 @@
           "startedAt",
           "currentStep",
           "stepCount"
+        ]
+      },
+      "RemovedRunner": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "firstJobAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "addedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "removedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "firstJobAt",
+          "addedAt",
+          "removedAt"
+        ]
+      },
+      "Operation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OperationKind"
+          },
+          "gitHubUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "runnerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customLabels": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "runnerGroupId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "target": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "runnerName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phase": {
+            "$ref": "#/components/schemas/OperationPhase"
+          },
+          "error": {
+            "$ref": "#/components/schemas/OperationError"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "gitHubUrl",
+          "runnerId",
+          "customLabels",
+          "runnerGroupId",
+          "target",
+          "runnerName",
+          "phase",
+          "error"
+        ]
+      },
+      "OperationKind": {
+        "type": "string",
+        "enum": [
+          "SCALE",
+          "DELETE",
+          "START",
+          "STOP",
+          "RESTART",
+          "IMPORT"
+        ]
+      },
+      "OperationPhase": {
+        "type": "string",
+        "enum": [
+          "CHECKING",
+          "DOWNLOADING",
+          "REGISTERING",
+          "STARTING",
+          "CONNECTING",
+          "WAITING_FOR_JOB",
+          "STOPPING",
+          "REMOVING",
+          "MOVING"
+        ]
+      },
+      "OperationError": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/OperationErrorCode"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "detail"
+        ]
+      },
+      "OperationErrorCode": {
+        "type": "string",
+        "enum": [
+          "NOT_CONNECTED",
+          "FORBIDDEN",
+          "NOT_FOUND",
+          "UNREACHABLE",
+          "DISK_FULL",
+          "TIMEOUT",
+          "FAILED"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/OperationError"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "RunnerActionRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/RunnerAction"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "RunnerAction": {
+        "type": "string",
+        "enum": [
+          "DELETE",
+          "START",
+          "STOP",
+          "RESTART"
+        ]
+      },
+      "RunnerManagement": {
+        "type": "object",
+        "properties": {
+          "isConnected": {
+            "type": "boolean"
+          },
+          "maxParallelism": {
+            "type": "integer"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunnerGroup"
+            }
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Operation"
+            }
+          },
+          "unmanaged": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnmanagedRunner"
+            }
+          }
+        },
+        "required": [
+          "isConnected",
+          "maxParallelism",
+          "groups",
+          "operations",
+          "unmanaged"
+        ]
+      },
+      "RunnerGroup": {
+        "type": "object",
+        "properties": {
+          "gitHubUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "labels": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "customLabels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "runnerGroupId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "runnerIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "error": {
+            "$ref": "#/components/schemas/OperationError"
+          }
+        },
+        "required": [
+          "gitHubUrl",
+          "labels",
+          "customLabels",
+          "runnerGroupId",
+          "runnerIds",
+          "error"
+        ]
+      },
+      "UnmanagedRunner": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "gitHubUrl": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "directory",
+          "name",
+          "gitHubUrl"
+        ]
+      },
+      "ScaleRequest": {
+        "type": "object",
+        "properties": {
+          "gitHubUrl": {
+            "type": "string"
+          },
+          "customLabels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[^,\\s]{1,256}$"
+            },
+            "maxItems": 50
+          },
+          "runnerGroupId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "parallelism": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "gitHubUrl",
+          "customLabels",
+          "runnerGroupId",
+          "parallelism"
         ]
       },
       "JobList": {
@@ -340,6 +672,132 @@
       "LogStream": {
         "type": "string"
       },
+      "GitHubStatus": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "gitHubUrl": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "error": {
+                  "$ref": "#/components/schemas/OperationError"
+                }
+              },
+              "required": [
+                "gitHubUrl",
+                "error"
+              ]
+            }
+          }
+        },
+        "required": [
+          "login",
+          "targets"
+        ]
+      },
+      "GitHubConnectRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "RepositoryList": {
+        "type": "object",
+        "properties": {
+          "repositories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        },
+        "required": [
+          "repositories"
+        ]
+      },
+      "AppStatus": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/Commit"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isRestartable": {
+            "type": "boolean"
+          },
+          "isUpdating": {
+            "type": "boolean"
+          },
+          "updateError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "current",
+          "startedAt",
+          "isRestartable",
+          "isUpdating",
+          "updateError"
+        ]
+      },
+      "Commit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "committedAt": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "committedAt",
+          "title"
+        ]
+      },
+      "NewCommits": {
+        "type": "object",
+        "properties": {
+          "commits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Commit"
+            }
+          }
+        },
+        "required": [
+          "commits"
+        ]
+      },
       "Storage": {
         "type": "object",
         "properties": {
@@ -465,6 +923,239 @@
         }
       }
     },
+    "/api/runners/import": {
+      "post": {
+        "operationId": "importRunners",
+        "tags": [
+          "Runner management"
+        ],
+        "summary": "Take over the runners that were set up by hand",
+        "responses": {
+          "202": {
+            "description": "The changes go on in the background",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Operation"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The runners are being changed already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runners/{runnerId}/operations": {
+      "post": {
+        "operationId": "changeRunner",
+        "tags": [
+          "Runner management"
+        ],
+        "summary": "Delete, start, stop or restart a runner once it has no job",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "runnerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunnerActionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The change goes on in the background",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such runner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The runner is being changed already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runner-groups": {
+      "get": {
+        "operationId": "getRunnerManagement",
+        "tags": [
+          "Runner management"
+        ],
+        "summary": "Get the runner groups and the changes going on",
+        "responses": {
+          "200": {
+            "description": "Groups and changes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerManagement"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "scaleRunners",
+        "tags": [
+          "Runner management"
+        ],
+        "summary": "Set how many jobs a group runs in parallel, adding or removing runners",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScaleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The change goes on in the background",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "More runners than the machine has cores, or no connection to GitHub",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The runners are being changed already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/operations/{operationId}/retry": {
+      "post": {
+        "operationId": "retryOperation",
+        "tags": [
+          "Runner management"
+        ],
+        "summary": "Go on with a change that failed",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "operationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "404": {
+            "description": "No such failed change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/operations/{operationId}": {
+      "delete": {
+        "operationId": "cancelOperation",
+        "tags": [
+          "Runner management"
+        ],
+        "summary": "Stop a change at the next safe point, or dismiss a failed one",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "operationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "404": {
+            "description": "No such change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs": {
       "get": {
         "operationId": "listJobs",
@@ -581,6 +1272,209 @@
               "text/event-stream": {
                 "schema": {
                   "$ref": "#/components/schemas/LogStream"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/github": {
+      "get": {
+        "operationId": "getGitHubStatus",
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Get which GitHub account is connected and what it may change",
+        "responses": {
+          "200": {
+            "description": "Connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubStatus"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "connectGitHub",
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Save the token used to add and remove runners",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitHubConnectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Connected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "GitHub did not accept the token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "disconnectGitHub",
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Forget the token",
+        "responses": {
+          "204": {
+            "description": "Forgotten"
+          }
+        }
+      }
+    },
+    "/api/github/repositories": {
+      "get": {
+        "operationId": "listRepositories",
+        "tags": [
+          "Settings"
+        ],
+        "summary": "List the repositories the token can add runners to",
+        "responses": {
+          "200": {
+            "description": "Addresses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "GitHub could not be asked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app": {
+      "get": {
+        "operationId": "getAppStatus",
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Get the version of SelfHostedAdmin that is running",
+        "responses": {
+          "200": {
+            "description": "Version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/updates": {
+      "get": {
+        "operationId": "listNewCommits",
+        "tags": [
+          "Settings"
+        ],
+        "summary": "List the changes that are not installed yet",
+        "responses": {
+          "200": {
+            "description": "Changes, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewCommits"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The repository could not be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/update": {
+      "post": {
+        "operationId": "updateApp",
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Install the newest version and restart",
+        "responses": {
+          "202": {
+            "description": "Started. The service restarts"
+          },
+          "409": {
+            "description": "The service cannot restart by itself",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/restart": {
+      "post": {
+        "operationId": "restartApp",
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Restart SelfHostedAdmin. Runners and their jobs go on",
+        "responses": {
+          "202": {
+            "description": "Started. The service restarts"
+          },
+          "409": {
+            "description": "The service cannot restart by itself",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }

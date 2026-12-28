@@ -1,7 +1,10 @@
 import { swaggerUI } from "@hono/swagger-ui";
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { rejectForeignSites } from "../lib/rejectForeignSites";
 import jobs from "./jobs";
+import { operations, runnerGroups, runnerOperations } from "./runnerManagement";
 import runners from "./runners";
+import { app, gitHub } from "./settings";
 import storage from "./storage";
 import system from "./system";
 
@@ -11,8 +14,14 @@ export const openApiInfo = {
 };
 
 export const api = new OpenAPIHono();
+api.use("/api/*", rejectForeignSites);
 api.route("/api/runners", runners);
+api.route("/api/runners", runnerOperations);
+api.route("/api/runner-groups", runnerGroups);
+api.route("/api/operations", operations);
 api.route("/api/jobs", jobs);
+api.route("/api/github", gitHub);
+api.route("/api/app", app);
 api.route("/api/storage", storage);
 api.route("/api/system", system);
 api.doc31("/api/openapi.json", openApiInfo);

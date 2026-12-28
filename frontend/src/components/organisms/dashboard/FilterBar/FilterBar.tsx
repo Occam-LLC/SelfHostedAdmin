@@ -10,7 +10,7 @@ import { JobType, Period, typeKey } from "@utils/jobStats";
 interface FilterBarProps {
   filter: JobFilter;
   onChange: (filter: JobFilter) => void;
-  runners: Runner[];
+  runners: Pick<Runner, "id" | "name">[];
   /** The kinds of job to choose from. Leave it out where single jobs are not listed. */
   types?: JobType[];
 }

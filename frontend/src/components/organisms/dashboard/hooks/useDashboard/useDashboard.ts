@@ -6,6 +6,7 @@ export function useDashboard() {
   const jobs = useListJobs({ query: { refetchInterval: 5000 } });
   return {
     runners: runners.data?.data.runners,
+    removed: runners.data?.data.removed,
     jobs: jobs.data?.data.jobs,
     failed: !!(runners.error || jobs.error),
   };

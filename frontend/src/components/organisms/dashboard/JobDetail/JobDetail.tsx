@@ -1,4 +1,3 @@
-import { Link } from "wouter";
 import { Badge } from "@components/atoms/Badge";
 import { Card } from "@components/atoms/Card";
 import { Col } from "@components/atoms/Col";
@@ -6,12 +5,12 @@ import { Grid } from "@components/atoms/Grid";
 import { Row } from "@components/atoms/Row";
 import { Text } from "@components/atoms/Text";
 import { JobLog, JobProgress } from "@components/organisms/job";
+import { RunnerName } from "@components/organisms/runner";
 import { ApiError } from "@configs/apiFetch";
 import { jobResults } from "@configs/jobResults";
 import { JobResult, useGetJob } from "@generated/api";
 import { useI18n } from "@i18n";
 import { formatDateTime, formatDuration } from "@utils/format";
-import { runnerHref } from "@utils/jobFilter";
 import { durationOf, usualDuration } from "@utils/jobStats";
 import { DataGate } from "../DataGate";
 import { NotFound } from "../NotFound";
@@ -48,15 +47,12 @@ export function JobDetail({ jobId }: JobDetailProps) {
 
   return (
     <DataGate>
-      {({ runners, jobs, now }) => {
-        const names = new Map(runners.map((runner) => [runner.id, runner.name]));
+      {({ runners, removed, jobs, now }) => {
         const facts = [
           { label: t.table.repository, value: job.repository ?? "—" },
           {
             label: t.table.runner,
-            value: (
-              <Link href={runnerHref(job.runnerId)}>{names.get(job.runnerId) ?? job.runnerId}</Link>
-            ),
+            value: <RunnerName runnerId={job.runnerId} runners={runners} removed={removed} />,
           },
           { label: t.table.started, value: formatDateTime(Date.parse(job.startedAt), locale) },
           {

@@ -2,8 +2,7 @@ import { Link, useLocation } from "wouter";
 import { Col } from "@components/atoms/Col";
 import { Icon } from "@components/atoms/Icon";
 import { Row } from "@components/atoms/Row";
-import { Select } from "@components/atoms/Select";
-import { Locale, locales, useI18n } from "@i18n";
+import { useI18n } from "@i18n";
 import styles from "./Sidebar.css";
 
 interface SidebarProps {
@@ -17,11 +16,11 @@ const sections = [
   { href: "/insights", name: "insights" },
   { href: "/runners", name: "runners" },
   { href: "/machine", name: "machine" },
+  { href: "/settings", name: "settings" },
 ] as const;
 
-/** The navigation between sections, and the language choice. */
+/** The navigation between sections. */
 export function Sidebar({ open, onToggle }: SidebarProps) {
-  const { locale, setLocale, t } = useI18n();
   return (
     <nav className={styles.root[open ? "open" : "closed"]}>
       <Col gap="lg">
@@ -31,15 +30,6 @@ export function Sidebar({ open, onToggle }: SidebarProps) {
             <SectionLink key={section.href} open={open} {...section} />
           ))}
         </Col>
-        <Select
-          label={t.nav.language}
-          value={locale}
-          onChange={setLocale}
-          options={Object.values(Locale).map((value) => ({
-            value,
-            label: locales[value][open ? "name" : "short"],
-          }))}
-        />
       </Col>
     </nav>
   );

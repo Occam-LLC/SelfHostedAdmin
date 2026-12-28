@@ -17,7 +17,7 @@ beforeAll(async () => {
   await mkdir(join(root, "never-ran"));
   await writeFile(join(root, "a", ".runner"), JSON.stringify({ ...config, workFolder: "work" }));
   await writeFile(join(root, "never-ran", ".runner"), JSON.stringify(config));
-  vi.stubEnv("RUNNERS_ROOT", root);
+  vi.stubEnv("RUNNERS_DIR", root);
 });
 
 afterAll(async () => {
