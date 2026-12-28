@@ -56,7 +56,13 @@ export const ScaleRequestSchema = z
 export const RunnerActionRequestSchema = z
   .object({
     kind: z
-      .enum([OperationKind.Delete, OperationKind.Start, OperationKind.Stop, OperationKind.Restart])
+      .enum([
+        OperationKind.Delete,
+        OperationKind.Forget,
+        OperationKind.Start,
+        OperationKind.Stop,
+        OperationKind.Restart,
+      ])
       .openapi("RunnerAction"),
   })
   .openapi("RunnerActionRequest");

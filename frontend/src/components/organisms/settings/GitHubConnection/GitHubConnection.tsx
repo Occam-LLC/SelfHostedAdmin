@@ -68,6 +68,9 @@ export function GitHubConnection() {
               <Text size="sm" color="muted">
                 {status.login ? t.gitHub.replaceNote : t.gitHub.note}
               </Text>
+              <Text size="sm" color="muted">
+                {t.gitHub.risk}
+              </Text>
               <Row justify="start" gap="md" wrap>
                 <a href={newToken} target="_blank" rel="noreferrer">
                   {t.gitHub.create}

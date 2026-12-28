@@ -20,6 +20,10 @@ has_bun() {
   ((major > 1 || (major == 1 && minor >= 5)))
 }
 
+port_in_use() {
+  nc -z 127.0.0.1 "$port" 2>/dev/null
+}
+
 # a function, so that nothing runs before the whole script has arrived
 main() {
   [ "$(uname)" = Darwin ] || fail "SelfHostedAdmin needs macOS."
@@ -29,12 +33,9 @@ main() {
     fail "Install the command line tools in the window that has opened, then run this again."
   }
 
-  launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
-  for _ in 1 2 3 4 5; do
-    nc -z 127.0.0.1 "$port" 2>/dev/null || break
-    sleep 1
-  done
-  if nc -z 127.0.0.1 "$port" 2>/dev/null; then
+  local service
+  service="gui/$(id -u)/$label"
+  if ! launchctl print "$service" >/dev/null 2>&1 && port_in_use; then
     fail "Port $port is in use, perhaps by a SelfHostedAdmin that was installed another way."
   fi
 
@@ -75,6 +76,12 @@ main() {
 </dict>
 </plist>
 EOF
+  # only now, so that a running version stays up when anything above fails
+  launchctl bootout "$service" 2>/dev/null || true
+  for _ in $(seq 10); do
+    port_in_use || break
+    sleep 1
+  done
   launchctl bootstrap "gui/$(id -u)" "$plist"
 
   for _ in $(seq 20); do

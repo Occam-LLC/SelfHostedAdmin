@@ -84,7 +84,7 @@ curl -fsSL https://raw.githubusercontent.com/Occam-LLC/SelfHostedAdmin/main/inst
 | キャッシュのヒット/ミス          | `_diag/pages/`(ジョブの実行中に記録)         |
 | runner のディスク使用量          | 各作業フォルダの `du`(最短10分間隔)          |
 
-runner はログを書く前にシークレットを伏せ字にします。SelfHostedAdmin が runner の認証情報ファイルを読むことはありません。GitHub のトークンは、自分のユーザーだけが読めるファイルに保存します。GitHub の呼び出しにだけ使い、画面に出し直すことも runner に渡すこともありません。
+runner はログを書く前にシークレットを伏せ字にします。SelfHostedAdmin が runner の認証情報ファイルを読むことはありません。GitHub のトークンは、自分のユーザーだけが読めるファイルに保存します。GitHub の呼び出しにだけ使い、画面に出し直すこともありません。ただしジョブは同じユーザーで動くため、このファイルを読めます。トークンの対象は runner が必要なリポジトリだけにし、信頼できるワークフローだけを動かしてください。
 
 ## ほかの端末から使う
 

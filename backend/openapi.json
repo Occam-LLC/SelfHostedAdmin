@@ -258,6 +258,7 @@
         "enum": [
           "SCALE",
           "DELETE",
+          "FORGET",
           "START",
           "STOP",
           "RESTART",
@@ -334,6 +335,7 @@
         "type": "string",
         "enum": [
           "DELETE",
+          "FORGET",
           "START",
           "STOP",
           "RESTART"
@@ -963,7 +965,7 @@
         "tags": [
           "Runner management"
         ],
-        "summary": "Delete, start, stop or restart a runner once it has no job",
+        "summary": "Delete, start, stop or restart a runner once it has no job. FORGET deletes without asking GitHub",
         "parameters": [
           {
             "schema": {

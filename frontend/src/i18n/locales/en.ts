@@ -66,6 +66,7 @@ export const en = {
     scale: (target: string, count: number) => `Changing ${target} to ${count} parallel jobs`,
     kind: {
       DELETE: (runner: string) => `Deleting ${runner}`,
+      FORGET: (runner: string) => `Deleting ${runner} from this machine only`,
       START: (runner: string) => `Starting ${runner}`,
       STOP: (runner: string) => `Stopping ${runner}`,
       RESTART: (runner: string) => `Restarting ${runner}`,
@@ -108,6 +109,9 @@ export const en = {
     delete: "Delete",
     afterJob: "Done after the running job has finished",
     connectToDelete: "Connect GitHub to delete it",
+    forget: "Delete from this machine only",
+    forgetNote:
+      "GitHub did not let the runner be deleted. When its repository is gone, delete it from this machine only. If GitHub still lists it, it shows as offline there.",
     confirm: (runner: string) => `Delete ${runner}? Its past jobs stay for 30 days.`,
     last: "It is the last one of its kind, so its jobs will no longer run on this machine.",
   },
@@ -127,6 +131,7 @@ export const en = {
     disconnect: "Disconnect",
     allowed: "✓ Can be changed",
     note: "Create a token on GitHub and paste it here. The permissions are filled in already.",
+    risk: "Workflows that run on this machine have the same rights as SelfHostedAdmin and could read the token. Choose only the repositories that need runners.",
     replaceNote: "To change the permissions, or when the token has expired, paste a new one.",
     create: "Create a token",
     createClassic: "Create a classic token (for several owners)",

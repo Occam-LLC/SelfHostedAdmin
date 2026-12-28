@@ -21,6 +21,7 @@ export function RunnerActions({ runner }: { runner: Runner }) {
   const { operations, groups, isConnected } = management;
   const own = operations.filter(({ runnerId }) => runnerId === runner.id);
   const isLocked = isOccupied(operations, runner) || change.isPending;
+  const couldNotDelete = own.some(({ kind, error }) => kind === "DELETE" && error);
   const isLast = groups.some(
     ({ runnerIds }) => runnerIds.length === 1 && runnerIds[0] === runner.id,
   );
@@ -80,6 +81,18 @@ export function RunnerActions({ runner }: { runner: Runner }) {
         </Row>
       )}
       <ProblemText error={change.error} />
+      {couldNotDelete && (
+        <Row wrap>
+          <Text size="sm">{t.action.forgetNote}</Text>
+          <Button
+            kind="danger"
+            disabled={isLocked}
+            onClick={() => run(RunnerAction.FORGET, () => navigate("/runners"))}
+          >
+            {t.action.forget}
+          </Button>
+        </Row>
+      )}
       {own.map((operation) => (
         <OperationLine key={operation.id} operation={operation} />
       ))}

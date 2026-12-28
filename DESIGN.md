@@ -42,12 +42,13 @@ A runner takes one job at a time. "N jobs in parallel" therefore means N runners
 
 - Runners live in `RUNNERS_DIR/<repository>-<number>`. A number is never reused, because it would mix up two histories. The directory is not hidden, as some build tools skip hidden directories.
 - A new runner gets the `PATH` and environment of its group, or else of a login shell. It counts as added once GitHub reports it online. When anything fails, everything done for it is undone.
-- Before a runner is removed or stopped, its job is waited for. Idle runners go first. GitHub's registration is deleted first, so that no new job arrives.
+- Before a runner is removed or stopped, its job is waited for. Idle runners go first. GitHub's registration is deleted first, so that no new job arrives. When GitHub refuses for good, for example because the repository is gone, a runner can be deleted from this machine only.
+- A stopped runner stays stopped after a login or reboot (`launchctl disable`).
 - The worker logs of a removed runner stay in `DATA_DIR/removed-runners` for 30 days, so its jobs stay visible.
 - Every change is an **operation** in `DATA_DIR/operations.json`. It goes on after a restart, and a failed one stays with its reason until it is retried or dismissed.
-- Taking over a runner that was set up by hand moves its directory and keeps its registration, name and labels.
-- The GitHub token is in `DATA_DIR/github.json` with mode 0600. No response, log or runner process contains it.
-- An update fetches `main`, builds it, and ends the process; launchd starts it again. When the build fails, the previous version is restored. Runners are services of their own and are not affected.
+- Taking over a runner that was set up by hand moves its directory and keeps its registration, name and labels. How far it has come is kept in that directory, so that a restart in the middle does not leave the runner stopped.
+- The GitHub token is in `DATA_DIR/github.json` with mode 0600. No response, log or environment of a runner contains it. Jobs run as the same user, though, so a workflow can read the file.
+- An update builds `main` in a separate worktree, switches to it once that has worked, and ends the process; launchd starts it again. Runners are services of their own and are not affected.
 
 ## Screens
 

@@ -65,7 +65,8 @@ export const changeRunnerRoute = createRoute({
   path: "/{runnerId}/operations",
   operationId: "changeRunner",
   tags: ["Runner management"],
-  summary: "Delete, start, stop or restart a runner once it has no job",
+  summary:
+    "Delete, start, stop or restart a runner once it has no job. FORGET deletes without asking GitHub",
   request: { params: RunnerIdParamSchema, body: jsonBody(RunnerActionRequestSchema) },
   responses: {
     202: accepted,

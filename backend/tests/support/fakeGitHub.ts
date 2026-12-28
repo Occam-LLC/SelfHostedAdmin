@@ -33,6 +33,7 @@ plist="$HOME/Library/LaunchAgents/actions.runner.$name.plist"
 stop() { [ -f pid ] && kill $(cat pid); rm -f pid; }
 case $1 in
   install)
+    [ -d bin/ ] || { echo "Must run from runner root or install is corrupt"; exit 1; }
     mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs/actions.runner.$name"
     echo "<key>WorkingDirectory</key><string>$PWD</string>" > "$plist"
     echo "$plist" > .service ;;
@@ -76,6 +77,8 @@ export async function startFakeGitHub(root: string, targets = ["owner/repo"]) {
     runners: [] as FakeRunner[],
     online: true,
     checksum: undefined as string | undefined,
+    /** The status of every answer about runners, or 0 for the right ones. */
+    failure: 0,
     requests: [] as string[],
   };
   let nextId = 1;
@@ -126,6 +129,7 @@ export async function startFakeGitHub(root: string, targets = ["owner/repo"]) {
         { html_url: "https://github.com/owner/other", permissions: { admin: false } },
       ]);
     }
+    if (state.failure) return send(state.failure, { message: "Failure" });
     const target = targets.find((item) => url.pathname.startsWith(`/repos/${item}/`));
     if (!target) return send(404, { message: "Not Found" });
     const base = `/repos/${target}/actions/runners`;

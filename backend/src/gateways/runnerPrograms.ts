@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { arch, platform, userInfo } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
@@ -122,13 +122,23 @@ export async function installService(directory: string) {
   if (!isServiceInstalled(directory)) await service(directory, "install");
 }
 
+/** Decides whether launchd starts the service at login. `svc.sh stop` alone lasts until then only. */
+async function setStartsAtLogin(directory: string, starts: boolean) {
+  if (platform() !== "darwin") return;
+  const label = basename((await readFile(join(directory, ".service"), "utf8")).trim(), ".plist");
+  await runCommand("launchctl", [starts ? "enable" : "disable", `gui/${userInfo().uid}/${label}`]);
+}
+
 export async function startService(directory: string) {
   await installService(directory);
+  // a disabled service cannot be loaded
+  await setStartsAtLogin(directory, true);
   await service(directory, "start");
 }
 
 export async function stopService(directory: string) {
   await service(directory, "stop");
+  await setStartsAtLogin(directory, false);
 }
 
 /** Stops the service and removes it from the machine. */

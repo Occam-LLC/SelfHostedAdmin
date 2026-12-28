@@ -1,5 +1,4 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { basename, dirname, join } from "node:path";
 import { hostname } from "node:os";
 import {
   createRegistrationToken,
@@ -22,14 +21,19 @@ import {
 } from "../../gateways/runnerPrograms";
 import { readSystem } from "../../gateways/system";
 import {
+  adaptToNewPath,
   archiveRunner,
   createRunnerDirectory,
   deleteRunnerDirectory,
+  finishTakeover,
   hideRunner,
   moveRunnerBack,
   moveRunnerIn,
+  readTakeover,
+  saveTakeover,
   showRunner,
   takeRunnerNumber,
+  undoTakeover,
 } from "../../repositories/managedRunners";
 import { readRunnerConfig } from "../../repositories/runnerFiles";
 import { Operation, OperationPhase } from "../../schemas/operation";
@@ -40,6 +44,7 @@ import { DiskFullError, forgetRegistered, TimeoutError } from "../runners/listRu
 const POLL_MS = 3000;
 const CONNECT_TIMEOUT_MS = 2 * 60_000;
 const STOP_TIMEOUT_MS = 60_000;
+const START_TIMEOUT_MS = 30_000;
 const MIN_FREE_DISK = 0.1;
 // GitHub refuses longer runner names
 const MAX_NAME_LENGTH = 64;
@@ -50,6 +55,9 @@ export type Context = {
   /** Tells the user what is going on. */
   report: (phase: OperationPhase, runnerName?: string) => void;
 };
+
+/** GitHub refuses to delete a runner that has a job. */
+const isBusyError = (error: unknown) => error instanceof GitHubError && error.status === 422;
 
 export const readStatus = async (directory: string) =>
   detectStatus(directory, await listCommandLines());
@@ -71,16 +79,45 @@ async function waitUntilStopped(directory: string) {
   }
 }
 
-/** Undoes everything an installation did. Each part may be missing. */
-export async function dismantleRunner(directory: string) {
-  await hideRunner(directory);
-  const config = await readRunnerConfig(directory).catch(() => undefined);
-  if (config) await deleteRegisteredRunner(config.gitHubUrl, config.agentId);
+/** Starts the service and makes sure that it runs, because launchd reports no failure. */
+async function startAndWait(directory: string) {
+  await startService(directory);
+  const deadline = Date.now() + START_TIMEOUT_MS;
+  while ((await readStatus(directory)) === RunnerStatus.Stopped) {
+    if (Date.now() > deadline) throw new TimeoutError("The runner did not start");
+    await sleep(500);
+  }
+}
+
+/** Removes a runner from this machine, without asking GitHub. */
+async function deleteLocally(directory: string) {
   await archiveRunner(directory);
   await uninstallService(directory);
   await waitUntilStopped(directory);
   await deleteRunnerDirectory(directory);
   forgetRegistered();
+}
+
+/**
+ * Undoes everything an installation did. Each part may be missing.
+ * Returns false when the runner has a job, in which case it stays.
+ */
+export async function dismantleRunner(directory: string) {
+  await hideRunner(directory);
+  const config = await readRunnerConfig(directory).catch(() => undefined);
+  try {
+    if (config) await deleteRegisteredRunner(config.gitHubUrl, config.agentId);
+  } catch (error) {
+    if (isBusyError(error) || (await readStatus(directory)) === RunnerStatus.Busy) {
+      await showRunner(directory);
+      return false;
+    }
+    // it must not take jobs unseen; the rest is done once GitHub answers again
+    await uninstallService(directory);
+    throw error;
+  }
+  await deleteLocally(directory);
+  return true;
 }
 
 /** Installs one more runner next to `peers`, or cleans up and throws. */
@@ -126,20 +163,27 @@ export async function addRunner(context: Context, peers: string[]) {
     report(OperationPhase.Connecting);
     const { agentId } = await readRunnerConfig(directory);
     const deadline = Date.now() + CONNECT_TIMEOUT_MS;
-    const isOnline = async () =>
-      (await listRegisteredRunners(gitHubUrl)).some(
-        (item) => item.id === agentId && item.status === "online",
-      );
+    let failure: Error = new TimeoutError("The runner did not connect to GitHub");
+    const isOnline = async () => {
+      try {
+        const registered = await listRegisteredRunners(gitHubUrl);
+        return registered.some((item) => item.id === agentId && item.status === "online");
+      } catch (error) {
+        // a short outage is no reason to throw the runner away
+        if (!(error instanceof GitHubError)) throw error;
+        failure = error;
+        return false;
+      }
+    };
     while (!(await isOnline())) {
-      if (Date.now() > deadline) throw new TimeoutError("The runner did not connect to GitHub");
+      if (Date.now() > deadline) throw failure;
       await sleep(POLL_MS, undefined, { signal });
     }
   } catch (error) {
     // a runner that already took a job stays, because removing it would stop the job
-    if ((await readStatus(directory)) !== RunnerStatus.Busy) {
-      await dismantleRunner(directory);
-      throw error;
-    }
+    const isKept =
+      (await readStatus(directory)) === RunnerStatus.Busy || !(await dismantleRunner(directory));
+    if (!isKept) throw error;
   }
   await showRunner(directory);
   forgetRegistered();
@@ -154,8 +198,7 @@ export async function removeRunner(context: Context, directory: string) {
   try {
     await deleteRegisteredRunner(gitHubUrl, agentId);
   } catch (error) {
-    // GitHub refuses to delete a runner that has a job
-    if (error instanceof GitHubError && error.status === 422) return false;
+    if (isBusyError(error)) return false;
     throw error;
   }
   // from here on GitHub sends no new job, but one may have arrived just before
@@ -176,6 +219,14 @@ export async function deleteRunner(context: Context, directory: string) {
   }
 }
 
+/** Deletes a runner from this machine only, for one GitHub no longer lets us remove. */
+export async function forgetRunner(context: Context, directory: string) {
+  await waitForJob(directory, context);
+  context.report(OperationPhase.Removing);
+  await hideRunner(directory);
+  await deleteLocally(directory);
+}
+
 export async function stopRunner(context: Context, directory: string) {
   if ((await readStatus(directory)) === RunnerStatus.Stopped) return;
   await waitForJob(directory, context);
@@ -187,34 +238,41 @@ export async function stopRunner(context: Context, directory: string) {
 export async function startRunner(context: Context, directory: string) {
   if ((await readStatus(directory)) !== RunnerStatus.Stopped) return;
   context.report(OperationPhase.Starting);
-  await startService(directory);
-  const deadline = Date.now() + STOP_TIMEOUT_MS;
-  while ((await readStatus(directory)) === RunnerStatus.Stopped) {
-    if (Date.now() > deadline) throw new TimeoutError("The runner did not start");
-    await sleep(500);
-  }
+  await startAndWait(directory);
 }
 
-/** Takes over a runner that was set up by hand: same registration, new directory. */
-export async function importRunner(context: Context, directory: string) {
+/**
+ * Takes over a runner that was set up by hand: same registration, new directory.
+ * `origin` is where it was set up. `directory` differs from it when a restart came after the move.
+ */
+export async function importRunner(context: Context, origin: string, directory: string) {
   await waitForJob(directory, context);
   context.report(OperationPhase.Moving);
-  const hadService = isServiceInstalled(directory);
-  const wasRunning = hadService && (await readStatus(directory)) !== RunnerStatus.Stopped;
+  const isRunning = (await readStatus(directory)) !== RunnerStatus.Stopped;
+  // after a restart, what the first attempt found counts
+  const { wasRunning } = (await readTakeover(directory)) ?? {
+    wasRunning: isServiceInstalled(directory) && isRunning,
+  };
   let current = directory;
   try {
-    await uninstallService(directory);
-    // one started from a terminal has no service, and has to be closed there
-    await waitUntilStopped(directory);
-    current = await moveRunnerIn(directory);
-    if (wasRunning) await startService(current);
-    else await installService(current);
-  } catch (error) {
-    if (current !== directory) {
-      await uninstallService(current).catch(() => {});
-      await moveRunnerBack(current, join(dirname(directory), basename(directory)));
+    await saveTakeover(directory, { from: origin, wasRunning });
+    if (directory === origin) {
+      await uninstallService(directory);
+      // one started from a terminal has no service, and has to be closed there
+      await waitUntilStopped(directory);
+      current = await moveRunnerIn(directory);
     }
-    if (wasRunning) await startService(directory).catch(() => {});
+    await adaptToNewPath(current);
+    if (wasRunning) await startAndWait(current);
+    else await installService(current);
+    await finishTakeover(current);
+  } catch (error) {
+    if (current !== origin) {
+      await uninstallService(current).catch(() => {});
+      await moveRunnerBack(current, origin);
+    }
+    await undoTakeover(origin);
+    if (wasRunning) await startService(origin).catch(() => {});
     throw error;
   }
   forgetRegistered();

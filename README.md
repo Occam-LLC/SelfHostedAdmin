@@ -84,7 +84,7 @@ These environment variables change the defaults:
 | Cache hits and misses            | `_diag/pages/`, recorded while a job runs          |
 | Disk used by runners             | `du` on each work folder, at most every 10 minutes |
 
-The runner masks secrets before writing its log, and SelfHostedAdmin never reads the runner's credential files. The GitHub token is stored in a file only your user can read, is used only to call GitHub, and is never shown again or passed to a runner.
+The runner masks secrets before writing its log, and SelfHostedAdmin never reads the runner's credential files. The GitHub token is stored in a file only your user can read, is used only to call GitHub, and is never shown again. Jobs run as the same user and could read that file, so choose only the repositories that need runners, and run only workflows you trust.
 
 ## Access from other devices
 

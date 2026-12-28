@@ -66,6 +66,7 @@ export const zhCN: Dictionary = {
     scale: (target, count) => `将 ${target} 的并行数改为 ${count}`,
     kind: {
       DELETE: (runner) => `删除 ${runner}`,
+      FORGET: (runner) => `仅从本机删除 ${runner}`,
       START: (runner) => `启动 ${runner}`,
       STOP: (runner) => `停止 ${runner}`,
       RESTART: (runner) => `重启 ${runner}`,
@@ -108,6 +109,9 @@ export const zhCN: Dictionary = {
     delete: "删除",
     afterJob: "将在当前作业完成后执行",
     connectToDelete: "连接 GitHub 后才能删除",
+    forget: "仅从本机删除",
+    forgetNote:
+      "GitHub 未能删除该 Runner。如果仓库已不存在，可以仅从本机删除。若 GitHub 上仍有注册，会显示为离线。",
     confirm: (runner) => `删除 ${runner}?过去的作业会保留 30 天。`,
     last: "这是该组的最后一个 Runner,相关作业将不再在这台机器上运行。",
   },
@@ -127,6 +131,7 @@ export const zhCN: Dictionary = {
     disconnect: "断开连接",
     allowed: "✓ 可以更改",
     note: "在 GitHub 上创建令牌并粘贴到这里。所需权限已预先选好。",
+    risk: "在本机运行的工作流与 SelfHostedAdmin 权限相同，可以读取该令牌。请只选择需要 Runner 的仓库。",
     replaceNote: "需要更改权限或令牌过期时,请粘贴新的令牌。",
     create: "创建令牌",
     createClassic: "创建 classic 令牌(有多个所有者时)",

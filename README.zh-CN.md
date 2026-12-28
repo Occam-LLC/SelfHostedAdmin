@@ -84,7 +84,7 @@ curl -fsSL https://raw.githubusercontent.com/Occam-LLC/SelfHostedAdmin/main/inst
 | 缓存命中与未命中            | `_diag/pages/`（作业运行时记录）          |
 | Runner 磁盘占用             | 对各工作目录执行 `du`（最多每10分钟一次） |
 
-Runner 在写入日志前会屏蔽机密信息，SelfHostedAdmin 从不读取 Runner 的凭据文件。GitHub 令牌保存在只有你的用户可读的文件中，仅用于调用 GitHub，不会再次显示，也不会传给 Runner。
+Runner 在写入日志前会屏蔽机密信息，SelfHostedAdmin 从不读取 Runner 的凭据文件。GitHub 令牌保存在只有你的用户可读的文件中，仅用于调用 GitHub，不会再次显示。但作业以同一用户运行，可以读取该文件，因此请只选择需要 Runner 的仓库，并只运行可信的工作流。
 
 ## 从其他设备访问
 

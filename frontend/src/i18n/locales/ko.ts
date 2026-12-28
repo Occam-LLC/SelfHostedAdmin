@@ -66,6 +66,7 @@ export const ko: Dictionary = {
     scale: (target, count) => `${target}의 병렬 수를 ${count}(으)로 변경`,
     kind: {
       DELETE: (runner) => `${runner} 삭제`,
+      FORGET: (runner) => `이 머신에서만 ${runner} 삭제`,
       START: (runner) => `${runner} 시작`,
       STOP: (runner) => `${runner} 중지`,
       RESTART: (runner) => `${runner} 재시작`,
@@ -108,6 +109,9 @@ export const ko: Dictionary = {
     delete: "삭제",
     afterJob: "실행 중인 작업이 끝난 뒤 진행합니다",
     connectToDelete: "삭제하려면 GitHub에 연결하세요",
+    forget: "이 머신에서만 삭제",
+    forgetNote:
+      "GitHub에서 러너를 삭제하지 못했습니다. 저장소가 이미 없다면 이 머신에서만 삭제할 수 있습니다. GitHub에 등록이 남아 있으면 오프라인으로 표시됩니다.",
     confirm: (runner) => `${runner}을(를) 삭제할까요? 지난 작업은 30일 동안 남습니다.`,
     last: "이 그룹의 마지막 러너이므로 해당 작업은 더 이상 이 컴퓨터에서 실행되지 않습니다.",
   },
@@ -127,6 +131,7 @@ export const ko: Dictionary = {
     disconnect: "연결 해제",
     allowed: "✓ 변경 가능",
     note: "GitHub에서 토큰을 만들어 여기에 붙여 넣으세요. 필요한 권한은 미리 선택되어 있습니다.",
+    risk: "이 머신에서 실행되는 워크플로는 SelfHostedAdmin과 같은 권한을 가지므로 토큰을 읽을 수 있습니다. 러너가 필요한 저장소만 선택하세요.",
     replaceNote: "권한을 바꾸거나 토큰이 만료되면 새 토큰을 붙여 넣으세요.",
     create: "토큰 만들기",
     createClassic: "classic 토큰 만들기(소유자가 여럿일 때)",

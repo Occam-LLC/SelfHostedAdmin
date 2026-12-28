@@ -67,6 +67,7 @@ export const ja: Dictionary = {
     scale: (target, count) => `${target} の並列数を ${count} に変更`,
     kind: {
       DELETE: (runner) => `${runner} を削除`,
+      FORGET: (runner) => `${runner} をこのマシンからだけ削除`,
       START: (runner) => `${runner} を起動`,
       STOP: (runner) => `${runner} を停止`,
       RESTART: (runner) => `${runner} を再起動`,
@@ -109,6 +110,9 @@ export const ja: Dictionary = {
     delete: "削除",
     afterJob: "実行中のジョブが終わってから行います",
     connectToDelete: "削除するには GitHub とつないでください",
+    forget: "このマシンからだけ削除",
+    forgetNote:
+      "GitHub 側で削除できませんでした。リポジトリがもうない場合は、このマシンからだけ削除できます。GitHub に登録が残っている場合は、オフラインとして表示されます。",
     confirm: (runner) => `${runner} を削除しますか? 過去のジョブは30日間残ります。`,
     last: "この組の最後の1台なので、対象のジョブはこのマシンで動かなくなります。",
   },
@@ -128,6 +132,7 @@ export const ja: Dictionary = {
     disconnect: "接続を解除",
     allowed: "✓ 変更できます",
     note: "GitHub でトークンを作り、ここに貼り付けてください。必要な権限は選択済みで開きます。",
+    risk: "このマシンで動くワークフローは SelfHostedAdmin と同じ権限で動くため、トークンを読めます。対象は runner が必要なリポジトリだけにしてください。",
     replaceNote: "権限を変えるときや期限が切れたときは、新しいトークンを貼り付けてください。",
     create: "トークンを作る",
     createClassic: "classic トークンを作る(持ち主が複数のとき)",

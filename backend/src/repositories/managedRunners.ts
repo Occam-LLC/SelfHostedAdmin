@@ -5,13 +5,15 @@ import {
   mkdir,
   readdir,
   readFile,
+  readlink,
   rename,
   rm,
   stat,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import { z } from "zod";
 import { env } from "../lib/env";
 import { readJson, writeJson } from "../lib/jsonFile";
@@ -144,15 +146,63 @@ export async function listUnmanagedRunners() {
     .sort();
 }
 
+/** How far taking over a runner has come. Kept in its directory, so that it survives a restart. */
+const TAKEOVER = ".selfhostedadmin-takeover";
+const TakeoverSchema = z.object({ from: z.string(), wasRunning: z.boolean() });
+type Takeover = z.infer<typeof TakeoverSchema>;
+
+export const readTakeover = (directory: string) =>
+  readJson(join(directory, TAKEOVER), TakeoverSchema);
+export const saveTakeover = (directory: string, takeover: Takeover) =>
+  writeJson(join(directory, TAKEOVER), takeover);
+
+/** Finds a runner that was already moved here from `origin` but not started yet. */
+export async function findMovedRunner(origin: string) {
+  for (const directory of await listManagedRunners()) {
+    if ((await readTakeover(directory))?.from === origin) return directory;
+  }
+  return undefined;
+}
+
 /** Moves a runner set up by hand to where the managed ones are, and returns its new directory. */
 export async function moveRunnerIn(directory: string) {
   await mkdir(env.RUNNERS_DIR, { recursive: true });
   let destination = join(env.RUNNERS_DIR, basename(directory));
   if (existsSync(destination)) destination += `-${await takeRunnerNumber()}`;
-  // downloaded tools contain their own absolute path, so the next job has to fetch them again
-  await rm(join(directory, "_work", "_tool"), { recursive: true, force: true });
   await rename(directory, destination);
   return destination;
 }
 
 export const moveRunnerBack = (from: string, to: string) => rename(from, to);
+
+const toolsOf = (directory: string) => join(directory, "_work", "_tool");
+const oldToolsOf = (directory: string) => join(directory, "_work", "_tool-before-move");
+
+/** Repairs what contains the absolute path of the directory a runner was moved from. */
+export async function adaptToNewPath(directory: string) {
+  // the runner's own updates leave these as links with an absolute target
+  for (const name of ["bin", "externals"]) {
+    const link = join(directory, name);
+    const target = await readlink(link).catch(() => undefined);
+    if (!target || !isAbsolute(target)) continue;
+    await rm(link);
+    await symlink(basename(target), link);
+  }
+  // downloaded tools do not work from another path, so the next job has to fetch them again
+  if (existsSync(toolsOf(directory)) && !existsSync(oldToolsOf(directory)))
+    await rename(toolsOf(directory), oldToolsOf(directory));
+}
+
+/** Drops what was kept in case the runner had to be moved back. */
+export async function finishTakeover(directory: string) {
+  await rm(oldToolsOf(directory), { recursive: true, force: true });
+  await rm(join(directory, TAKEOVER), { force: true });
+}
+
+/** Restores the tools of a runner that is back at its old path. */
+export async function undoTakeover(directory: string) {
+  if (existsSync(oldToolsOf(directory)) && !existsSync(toolsOf(directory))) {
+    await rename(oldToolsOf(directory), toolsOf(directory));
+  }
+  await rm(join(directory, TAKEOVER), { force: true });
+}

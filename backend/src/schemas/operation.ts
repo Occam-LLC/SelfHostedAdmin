@@ -3,6 +3,8 @@ import { z } from "@hono/zod-openapi";
 export const OperationKind = {
   Scale: "SCALE",
   Delete: "DELETE",
+  /** Deletes a runner GitHub no longer lets us remove, from this machine only. */
+  Forget: "FORGET",
   Start: "START",
   Stop: "STOP",
   Restart: "RESTART",

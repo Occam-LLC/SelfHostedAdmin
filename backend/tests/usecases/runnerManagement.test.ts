@@ -1,6 +1,16 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -257,12 +267,16 @@ describe("managing runners", { timeout: 30_000 }, () => {
     writeRunnerFiles(directory, gitHub.address);
     await writeFile(join(directory, ".selfhostedadmin-unlisted"), "");
     await (await load()).resumeOperations();
+    await settle();
     expect(existsSync(directory)).toBe(false);
   });
 
   it("takes over a runner set up by hand with its registration", async () => {
     const byHand = join(home, "actions-runner");
     writeRunnerFiles(byHand, gitHub.address);
+    // what the runner's own update leaves behind
+    await rename(join(byHand, "bin"), join(byHand, "bin.2"));
+    await symlink(join(byHand, "bin.2"), join(byHand, "bin"));
     const { id, name } = gitHub.register("owner/repo", "by-hand", ["old"]);
     await writeFile(
       join(byHand, ".runner"),
@@ -292,6 +306,76 @@ describe("managing runners", { timeout: 30_000 }, () => {
       status: "IDLE",
     });
     expect(await readdir(join(directoryOf("actions-runner"), "_work"))).toEqual(["repo"]);
+  });
+
+  it("goes on with a runner that a restart left moved but not started", async () => {
+    const directory = directoryOf("actions-runner");
+    const { stopService, uninstallService } = await import("../../src/gateways/runnerPrograms");
+    await stopService(directory);
+    await uninstallService(directory);
+    const origin = join(home, "actions-runner");
+    await writeFile(
+      join(directory, ".selfhostedadmin-takeover"),
+      JSON.stringify({ from: origin, wasRunning: true }),
+    );
+    const { startOperation } = await load();
+    const gitHubUrl = "https://github.com/owner/repo";
+    await startOperation({ kind: "IMPORT", gitHubUrl, runnerId: origin });
+    await settle();
+
+    const { runners } = await listRunners();
+    expect(runners.find(({ id }) => id === "actions-runner")?.status).toBe("IDLE");
+    expect(await readdir(directory)).not.toContain(".selfhostedadmin-takeover");
+  });
+
+  it("can delete a runner that GitHub does not let go from this machine only", async () => {
+    const change = (kind: string) =>
+      call("POST", "/api/runners/actions-runner/operations", { kind });
+    gitHub.state.failure = 404;
+    await change("DELETE");
+    await settle();
+    expect((await read()).operations).toMatchObject([{ error: { code: "NOT_FOUND" } }]);
+    expect(existsSync(directoryOf("actions-runner"))).toBe(true);
+
+    expect((await change("FORGET")).status).toBe(202);
+    await settle();
+    gitHub.state.failure = 0;
+    expect((await read()).operations).toEqual([]);
+    expect(existsSync(directoryOf("actions-runner"))).toBe(false);
+  });
+
+  it("stops a new runner it cannot unregister, and removes it later", async () => {
+    gitHub.state.online = false;
+    await scale(4, { customLabels: [] });
+    await waitForPhase("CONNECTING");
+    const [operation] = (await read()).operations;
+    gitHub.state.failure = 500;
+    await call("DELETE", `/api/operations/${operation!.id}`);
+    await settle();
+    expect((await read()).operations).toMatchObject([{ error: { code: "FAILED" } }]);
+    const [left] = (await readdir(join(home, "runners"))).filter((id) =>
+      existsSync(join(directoryOf(id), ".selfhostedadmin-unlisted")),
+    );
+    expect(existsSync(join(directoryOf(left!), "pid"))).toBe(false);
+
+    gitHub.state.failure = 0;
+    gitHub.state.online = true;
+    await call("DELETE", `/api/operations/${operation!.id}`);
+    await settle();
+    expect(existsSync(directoryOf(left!))).toBe(false);
+  });
+
+  it("starts anew when a number is set right after a cancel", async () => {
+    gitHub.state.online = false;
+    await scale(4, { customLabels: [] });
+    await waitForPhase("CONNECTING");
+    const [operation] = (await read()).operations;
+    gitHub.state.online = true;
+    await call("DELETE", `/api/operations/${operation!.id}`);
+    const next = (await (await scale(4, { customLabels: [] })).json()) as Operation;
+    expect(next.id).not.toBe(operation!.id);
+    await settle();
+    expect((await read()).groups[0]?.runnerIds).toHaveLength(4);
   });
 
   it("puts a runner back when it cannot be taken over", async () => {
