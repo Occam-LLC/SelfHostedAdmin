@@ -26,6 +26,7 @@ beforeAll(async () => {
   await mkdir(join(root, "not-a-runner"));
   commandLines.push(`${busy}/bin/Runner.Worker x`, `${starting}/bin/Runner.Worker x`);
   vi.stubEnv("RUNNERS_ROOT", root);
+  vi.stubEnv("DATA_DIR", join(root, ".data"));
 });
 
 afterAll(async () => {
@@ -40,7 +41,7 @@ describe("GET /api/runners", () => {
     const body = (await response.json()) as { runners: object[] };
 
     expect(body.runners).toMatchObject([
-      { name: "busy", status: "BUSY", currentJob: { jobId: 200 } },
+      { name: "busy", status: "BUSY", currentJob: { jobId: 200, steps: [], caches: null } },
       { name: "starting", status: "BUSY", currentJob: null },
       { name: "stopped", status: "STOPPED", currentJob: null },
     ]);

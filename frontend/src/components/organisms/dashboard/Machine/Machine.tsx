@@ -2,11 +2,11 @@ import { Card } from "@components/atoms/Card";
 import { Col } from "@components/atoms/Col";
 import { Table } from "@components/atoms/Table";
 import { Text } from "@components/atoms/Text";
-import { MachineStatus } from "@components/organisms/machine";
+import { MachineStatus, StorageUsage } from "@components/organisms/machine";
 import { useI18n } from "@i18n";
 import { DataGate } from "../DataGate";
 
-/** The load of the machine and where each runner is installed. */
+/** The load of the machine, the disk space the runners take, and where each runner is installed. */
 export function Machine() {
   const { t } = useI18n();
   return (
@@ -14,6 +14,7 @@ export function Machine() {
       {({ runners }) => (
         <>
           <MachineStatus />
+          <StorageUsage />
           <Card>
             <Col gap="md">
               <Text size="lg">{t.machine.installations}</Text>

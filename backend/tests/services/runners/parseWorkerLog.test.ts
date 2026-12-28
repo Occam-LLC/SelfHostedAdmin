@@ -13,12 +13,16 @@ describe("parseWorkerLog", () => {
       startedAt: "2026-01-02T03:04:05Z",
       currentStep: null,
       stepCount: 0,
+      steps: [],
+      recordId: "33333333-3333-3333-3333-333333333333",
     });
   });
 
   it("reports the step that started last", () => {
     const steps = ["Checkout", "Run 'test'"]
-      .map((step) => `[INFO StepsRunner] Processing step: DisplayName='${step}'`)
+      .map(
+        (step) => `[2026-01-02 03:04:06Z INFO StepsRunner] Processing step: DisplayName='${step}'`,
+      )
       .join("\n");
 
     expect(parseWorkerLog(workerLogName, `${workerLog}\n${steps}`)).toMatchObject({

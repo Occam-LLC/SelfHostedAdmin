@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { CacheLookupSchema } from "./cache";
 
 export const JobResult = {
   Running: "RUNNING",
@@ -19,6 +20,8 @@ export const JobRecordSchema = z
     workflow: z.string().nullable(),
     repository: z.string().nullable(),
     runUrl: z.url().nullable(),
+    /** Null when the job ran while SelfHostedAdmin was not running. */
+    caches: z.array(CacheLookupSchema).nullable(),
   })
   .openapi("JobRecord");
 export type JobRecordResponse = z.infer<typeof JobRecordSchema>;

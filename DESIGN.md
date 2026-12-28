@@ -27,9 +27,9 @@ One repository and one production process, split into two Bun workspaces:
 - `backend/` — Hono with `@hono/zod-openapi`. `routes` → `usecases` → `services`, with `gateways` (processes, service manager) and `repositories` (runner files). Serves the built UI.
 - `frontend/` — React, Vite, Vanilla Extract, TanStack Query. Components follow atoms / molecules / organisms / templates / pages.
 
-The API contract is `backend/openapi.json`; the frontend client is generated from it with Orval. There is no database, cache or authentication, and the server listens on 127.0.0.1 only. Opt-in access from other machines is not implemented.
+The API contract is `backend/openapi.json`; the frontend client is generated from it with Orval. There is no database or authentication, and the server listens on 127.0.0.1 only. Opt-in access from other machines is not implemented.
 
-Runner state is polled every 3 seconds; job logs are streamed with server-sent events. The log is not stored yet: after a job ends it stays only in pages that were already open.
+Runner state is polled every 3 seconds; job logs are streamed with server-sent events. The log is not stored yet: after a job ends it stays only in pages that were already open. The server follows every runner's log to record its cache lookups in `DATA_DIR/caches.json`, kept for 30 days.
 
 ## Screens
 
@@ -40,8 +40,8 @@ A collapsible sidebar switches between the sections and runners. Each screen ans
 | Overview | Is anything wrong, and what is running?     | alerts (stopped runner, job far slower than usual, failures, full disk), runner cards with current step and progress, last 24 hours |
 | History  | What ran, and what failed?                  | jobs filtered by period and result, linked to GitHub                                                                                |
 | Insights | What is slow or flaky, and when is it busy? | per-job statistics, jobs over time and by hour                                                                                      |
-| Machine  | Is the machine the bottleneck?              | load, memory, disk, runner installations                                                                                            |
-| Runner   | What is this runner doing?                  | live log, per-job statistics, history                                                                                               |
+| Machine  | Is the machine the bottleneck?              | load, memory, disk, disk used by each work folder, runner installations                                                             |
+| Runner   | What is this runner doing?                  | steps and caches of the running job, live log, per-job statistics, history                                                          |
 
 Job history is derived from the service `stdout.log` (launchd only so far) and joined with worker logs for the workflow and run.
 
@@ -49,16 +49,19 @@ Not built yet: start / stop / restart, registration and removal.
 
 ## Data sources and their limits
 
-| Information                         | Source                                                          |
-| ----------------------------------- | --------------------------------------------------------------- |
-| Runner name and registration target | `.runner` in the runner directory                               |
-| Service state                       | `launchctl` / `systemctl`                                       |
-| Idle / busy                         | presence of a `Runner.Worker` process under `Runner.Listener`   |
-| Job start, end, result              | service `stdout.log` (macOS); journal (Linux, not yet verified) |
-| Repository, run id, steps           | `_diag/Worker_*.log` (step parsing not yet implemented)         |
-| Live job log                        | `_diag/pages/*.log`                                             |
+| Information                         | Source                                                                       |
+| ----------------------------------- | ---------------------------------------------------------------------------- |
+| Runner name and registration target | `.runner` in the runner directory                                            |
+| Service state                       | `launchctl` / `systemctl`                                                    |
+| Idle / busy                         | presence of a `Runner.Worker` process under `Runner.Listener`                |
+| Job start, end, result              | service `stdout.log` (macOS); journal (Linux, not yet verified)              |
+| Repository, run id, steps           | `_diag/Worker_*.log`                                                         |
+| Live job log                        | `_diag/pages/*.log`                                                          |
+| Cache hits and misses               | the wording of `actions/cache` and the `setup-*` actions in the live job log |
+| Disk used by runners                | `du` on the directories of each work folder, at most every 10 minutes        |
 
 - `_diag` is an internal, undocumented format. A runner update can break parsing, so each source must fail on its own without taking down the dashboard.
+- Steps still to come are not available: the worker log names a step only when it starts.
 - Queued jobs and GitHub's own online/offline view are not available.
 - Job history and log text start from when SelfHostedAdmin began recording, apart from what the runner's own logs still hold.
 - Credential files (`.credentials*`) are never read.

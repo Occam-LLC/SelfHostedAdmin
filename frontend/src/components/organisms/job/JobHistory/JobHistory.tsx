@@ -8,6 +8,7 @@ import { JobRecord, JobResult } from "@generated/api";
 import { useI18n } from "@i18n";
 import { formatDateTime, formatDuration } from "@utils/format";
 import { durationOf } from "@utils/jobStats";
+import { CacheSummary } from "../CacheSummary";
 
 interface JobHistoryProps {
   jobs: JobRecord[];
@@ -33,6 +34,7 @@ export function JobHistory({ jobs, now, title }: JobHistoryProps) {
                 <th>{t.table.runner}</th>
                 <th>{t.table.started}</th>
                 <th>{t.table.duration}</th>
+                <th>{t.cache.heading}</th>
                 <th />
               </tr>
             </thead>
@@ -50,6 +52,9 @@ export function JobHistory({ jobs, now, title }: JobHistoryProps) {
                     {job.completedAt || job.result === JobResult.RUNNING
                       ? formatDuration(durationOf(job, now), t.duration)
                       : "—"}
+                  </td>
+                  <td>
+                    <CacheSummary caches={job.caches} />
                   </td>
                   <td>
                     {job.runUrl ? (

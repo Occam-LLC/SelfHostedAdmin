@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { findCacheRecord } from "../../repositories/cacheRecords";
 import { listWorkerLogs, readServiceLog } from "../../repositories/runnerFiles";
 import { JobRecordResponse, JobResult } from "../../schemas/job";
 import { parseWorkerLog } from "../runners/parseWorkerLog";
@@ -15,7 +16,8 @@ async function describeWorkerLog(directory: string, name: string) {
   const cached = described.get(path);
   if (cached) return cached;
   const job = parseWorkerLog(name, await readFile(path, "utf8"));
-  if (job) described.set(path, job);
+  // the id is logged after the rest, so a job without one is still starting
+  if (job?.recordId) described.set(path, job);
   return job;
 }
 
@@ -39,6 +41,7 @@ export async function readJobHistory(directory: string, since: number, busy: boo
         (item) => Math.abs(item.startedAt - Date.parse(job.startedAt)) <= MATCH_TOLERANCE_MS,
       );
       const details = log ? await describeWorkerLog(directory, log.name) : undefined;
+      const record = details?.recordId ? await findCacheRecord(details.recordId) : undefined;
       // without a live worker, an unfinished job was cut off
       const stillRunning = busy && index === jobs.length - 1;
       return {
@@ -50,6 +53,7 @@ export async function readJobHistory(directory: string, since: number, busy: boo
         runUrl: details
           ? `https://github.com/${details.repository}/actions/runs/${details.runId}`
           : null,
+        caches: record?.lookups ?? null,
       };
     }),
   );
