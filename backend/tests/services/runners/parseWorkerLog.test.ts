@@ -13,8 +13,7 @@ describe("parseWorkerLog", () => {
       startedAt: "2026-01-02T03:04:05Z",
       currentStep: null,
       stepCount: 0,
-      steps: [],
-      recordId: "33333333-3333-3333-3333-333333333333",
+      id: "33333333-3333-3333-3333-333333333333",
     });
   });
 

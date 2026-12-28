@@ -15,28 +15,32 @@ A web dashboard for the GitHub self-hosted runners on your own machine. GitHub s
 
 ## Features
 
-- **Overview** — alerts (stopped runner, job far slower than usual, failures, full disk), each runner's current step and progress, and the last 24 hours at a glance
-- **Steps** the running job has reached, with result and duration, and the **caches** it hit or missed
-- **Live logs** of the running job
-- **History** filtered by period and result, linked to the run on GitHub
-- **Insights** — success rate, median and longest duration and total time per job, and when the runners are busy
-- **Machine** — CPU load, memory, disk, what the runners keep on it and where each runner is installed
+- **Overview** — alerts (stopped runner, job far slower than usual, failures, full disk), the running jobs with their current step, and the last 24 hours at a glance
+- **Jobs** — every job of the last 30 days, 25 to a page, filtered by period, result, runner and kind of job
+- **Job** — the steps with result and duration, the caches it hit or missed, and its own **log**, live while the job runs and kept for 30 days
+- **Insights** — success rate, median and longest duration and total time per kind of job, and when the runners are busy
+- **Runners** — state, registration target, version, and what each one keeps on disk
+- **Machine** — CPU load, memory, disk, and how much of it each runner takes
 - English, 日本語, 简体中文 and 한국어
 - Installable as an app (PWA), dark theme
 
 ## Screenshots
 
-### Runner and live log
+### Job
 
-![Runner and live log](docs/screenshots/runner.png)
+![Job](docs/screenshots/job.png)
+
+### Jobs
+
+![Jobs](docs/screenshots/jobs.png)
 
 ### Insights
 
 ![Insights](docs/screenshots/insights.png)
 
-### History
+### Runner
 
-![History](docs/screenshots/history.png)
+![Runner](docs/screenshots/runner.png)
 
 All screenshots show made-up demo data.
 
@@ -58,7 +62,7 @@ Open http://localhost:43110.
 | -------------- | -------------------- | ------------------------------------------------------ |
 | `PORT`         | `43110`              | Port to listen on                                      |
 | `RUNNERS_ROOT` | your home directory  | Runners are found in the directories directly under it |
-| `DATA_DIR`     | `~/.selfhostedadmin` | Where the cache results of past jobs are kept          |
+| `DATA_DIR`     | `~/.selfhostedadmin` | Where the logs and cache results of jobs are recorded  |
 
 ## How it works
 
@@ -68,7 +72,7 @@ Open http://localhost:43110.
 | Running or stopped, busy or idle | `Runner.Listener` / `Runner.Worker` processes      |
 | Job history and results          | the service's `stdout.log`                         |
 | Current job and step             | `_diag/Worker_*.log`                               |
-| Live log                         | `_diag/pages/`                                     |
+| Job log                          | `_diag/pages/`, copied while a job runs            |
 | Cache hits and misses            | `_diag/pages/`, recorded while a job runs          |
 | Disk used by runners             | `du` on each work folder, at most every 10 minutes |
 
@@ -105,9 +109,9 @@ The server has **no authentication of its own** and listens on `127.0.0.1` only.
 
 ## Limitations
 
-- Tested on macOS. On Linux, job history is not read yet.
+- Tested on macOS. Finished jobs are read only from runners that run as a macOS service, so not on Linux or for runners started with `run.sh`.
 - It relies on the runner's internal log formats, which a runner update can change.
-- Logs are not stored: after a job ends, read them on GitHub.
+- Logs are recorded only for jobs that run while SelfHostedAdmin is running; a log with a missing part says so. Logs are kept for 30 days, up to 1 GB in total.
 - Cache results exist only for jobs that ran while SelfHostedAdmin was running, and only for actions that log them like `actions/cache` and the official `setup-*` actions.
 - Queued jobs are not visible.
 - Starting, stopping, registering and removing runners is not implemented yet.

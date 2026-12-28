@@ -41,28 +41,9 @@ describe("GET /api/runners", () => {
     const body = (await response.json()) as { runners: object[] };
 
     expect(body.runners).toMatchObject([
-      { name: "busy", status: "BUSY", currentJob: { jobId: 200, steps: [], caches: null } },
+      { name: "busy", status: "BUSY", currentJob: { jobId: 200 } },
       { name: "starting", status: "BUSY", currentJob: null },
       { name: "stopped", status: "STOPPED", currentJob: null },
     ]);
-  });
-});
-
-describe("GET /api/runners/{runnerId}/log", () => {
-  it("does not read outside the known runners", async () => {
-    const { api } = await import("../../src/routes");
-
-    expect((await api.request("/api/runners/not-a-runner/log")).status).toBe(404);
-  });
-
-  it("starts streaming with the job of the runner", async () => {
-    const { api } = await import("../../src/routes");
-    const response = await api.request("/api/runners/busy/log");
-    const reader = response.body?.getReader();
-    const chunk = await reader?.read();
-    await reader?.cancel();
-
-    expect(response.headers.get("content-type")).toContain("text/event-stream");
-    expect(new TextDecoder().decode(chunk?.value)).toContain("event:");
   });
 });

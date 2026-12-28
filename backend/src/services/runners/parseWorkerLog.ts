@@ -1,8 +1,6 @@
 import { JobSchema } from "../../schemas/runner";
 import { parseSteps } from "./parseSteps";
 
-const ParsedJobSchema = JobSchema.omit({ caches: true });
-
 /** Returns the id that names a job's log files, which is missing until the job message is logged. */
 export const parseJobRecordId = (text: string) =>
   text.match(/JobRunner\] Job ID ([0-9a-f-]{36})/)?.[1];
@@ -20,7 +18,8 @@ export function parseWorkerLog(fileName: string, text: string) {
 
   const steps = parseSteps(text);
 
-  const job = ParsedJobSchema.safeParse({
+  const job = JobSchema.safeParse({
+    id: parseJobRecordId(text) ?? null,
     name: json(text.match(/"jobDisplayName": ("(?:[^"\\]|\\.)*")/)?.[1]),
     repository: json(context("repository")),
     workflow: json(context("workflow")),
@@ -30,7 +29,6 @@ export function parseWorkerLog(fileName: string, text: string) {
     startedAt: time && `${time[1]}-${time[2]}-${time[3]}T${time[4]}:${time[5]}:${time[6]}Z`,
     currentStep: steps.at(-1)?.name ?? null,
     stepCount: steps.length,
-    steps,
   });
-  return job.success ? { ...job.data, recordId: parseJobRecordId(text) } : undefined;
+  return job.success ? job.data : undefined;
 }

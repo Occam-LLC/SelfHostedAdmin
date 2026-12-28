@@ -1,5 +1,8 @@
 export { Overview } from "./Overview";
-export { History } from "./History";
+export { Jobs } from "./Jobs";
+export { JobDetail } from "./JobDetail";
 export { Insights } from "./Insights";
-export { Machine } from "./Machine";
+export { Runners } from "./Runners";
 export { RunnerDetail } from "./RunnerDetail";
+export { Machine } from "./Machine";
+export { NotFound } from "./NotFound";

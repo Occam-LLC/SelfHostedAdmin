@@ -1,4 +1,10 @@
-import { Job, JobRecord, JobResult } from "@generated/api";
+import { JobRecord, JobResult, Runner } from "@generated/api";
+
+/** What makes jobs the same kind. Workflow and repository are null when their log is gone. */
+export type JobType = Pick<JobRecord, "repository" | "workflow" | "name">;
+
+export const typeKey = ({ repository, workflow, name }: JobType) =>
+  JSON.stringify([repository, workflow, name]);
 
 export const Period = { Day: "DAY", Week: "WEEK", Month: "MONTH" } as const;
 export type Period = (typeof Period)[keyof typeof Period];
@@ -44,42 +50,60 @@ export function summarize(jobs: JobRecord[], now: number) {
 
 /**
  * The share of time the runners were running jobs.
- * Measured from the first recorded job when the history is shorter than the period.
+ * Measured from the first job the runners ever recorded when that is within the period.
  */
-export function utilization(jobs: JobRecord[], runners: number, from: number, now: number) {
-  if (jobs.length === 0 || runners === 0) return null;
-  const since = Math.max(from, Math.min(...jobs.map((job) => Date.parse(job.startedAt))));
+export function utilization(
+  jobs: JobRecord[],
+  runners: Pick<Runner, "firstJobAt">[],
+  from: number,
+  now: number,
+) {
+  const first = runners.flatMap(({ firstJobAt }) => (firstJobAt ? Date.parse(firstJobAt) : []));
+  if (first.length === 0) return null;
+  const since = Math.max(from, Math.min(...first));
   const busy = jobs
     .filter((job) => job.completedAt || job.result === JobResult.RUNNING)
     .reduce((sum, job) => sum + durationOf(job, now), 0);
-  return Math.min(1, busy / Math.max(1, (now - since) * runners));
+  return Math.min(1, busy / Math.max(1, (now - since) * runners.length));
 }
 
-/** Job counts per hour or day, oldest first, ending with the bucket that holds `now`. */
+/**
+ * Job counts per hour or day, oldest first, ending with the one that holds `now`.
+ * The first one is cut where the period starts, so that the counts add up to the jobs in it.
+ */
 export function bucketJobs(jobs: JobRecord[], period: Period, now: number) {
-  const { bucketMs, buckets } = periods[period];
-  const current = new Date(now);
-  // align to the reader's own hours and days
-  current.setMinutes(0, 0, 0);
-  if (bucketMs > HOUR) current.setHours(0);
-  const first = current.getTime() - bucketMs * (buckets - 1);
+  const byHour = periods[period].bucketMs === HOUR;
+  const from = periodStart(period, now);
+  // align to the reader's own hours and days, which daylight saving can stretch
+  const start = new Date(from);
+  start.setMinutes(0, 0, 0);
+  if (!byHour) start.setHours(0);
+  const starts: number[] = [];
+  while (start.getTime() <= now) {
+    starts.push(start.getTime());
+    if (byHour) start.setTime(start.getTime() + HOUR);
+    else {
+      start.setDate(start.getDate() + 1);
+      // some days have no midnight, and the next one must not inherit that
+      start.setHours(0, 0, 0, 0);
+    }
+  }
 
-  return Array.from({ length: buckets }, (_, index) => {
-    const start = first + index * bucketMs;
+  return starts.map((at, index) => {
+    const end = starts[index + 1] ?? Infinity;
     const within = jobs.filter((job) => {
-      const at = Date.parse(job.startedAt);
-      return at >= start && at < start + bucketMs;
+      const time = Date.parse(job.startedAt);
+      return time >= Math.max(at, from) && time < end;
     });
     const { succeeded, failed, total } = summarize(within, now);
-    return { start, succeeded, failed, other: total - succeeded - failed };
+    // a day or an hour keeps its start, also while the beginning of the period moves through it
+    return { start: at, succeeded, failed, other: total - succeeded - failed };
   });
 }
 
 /** Totals per kind of job, the most time consuming first. */
 export function groupByType(jobs: JobRecord[], now: number) {
-  const groups = Map.groupBy(jobs, (job) =>
-    JSON.stringify([job.repository, job.workflow, job.name]),
-  );
+  const groups = Map.groupBy(jobs, (job) => typeKey(job));
   return [...groups]
     .map(([key, items]) => ({
       key,
@@ -92,12 +116,12 @@ export function groupByType(jobs: JobRecord[], now: number) {
 }
 
 /** The median time of the successful runs of the same job, or null without one. */
-export function usualDuration(jobs: JobRecord[], job: NonNullable<Job>, now: number) {
-  const same = new Set([JSON.stringify([job.repository, job.workflow, job.name])]);
+export function usualDuration(jobs: JobRecord[], job: JobType, now: number) {
+  const key = typeKey(job);
   return median(
     jobs
       .filter((item) => item.completedAt && item.result === JobResult.SUCCEEDED)
-      .filter((item) => same.has(JSON.stringify([item.repository, item.workflow, item.name])))
+      .filter((item) => typeKey(item) === key)
       .map((item) => durationOf(item, now)),
   );
 }

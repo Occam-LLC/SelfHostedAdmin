@@ -1,24 +1,61 @@
-import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { findCacheRecord } from "../../repositories/cacheRecords";
-import { listWorkerLogs, readServiceLog } from "../../repositories/runnerFiles";
+import {
+  listWorkerLogs,
+  readServiceLog,
+  readWorkerLog,
+  WorkerLog,
+} from "../../repositories/runnerFiles";
 import { JobRecordResponse, JobResult } from "../../schemas/job";
+import { Job } from "../../schemas/runner";
 import { parseWorkerLog } from "../runners/parseWorkerLog";
 import { parseServiceLog } from "./parseServiceLog";
 
-const MATCH_TOLERANCE_MS = 30_000;
+export const MATCH_TOLERANCE_MS = 30_000;
 
 // worker logs are megabytes each and the job they describe never changes
-const described = new Map<string, NonNullable<ReturnType<typeof parseWorkerLog>>>();
+const described = new Map<string, ReturnType<typeof parseWorkerLog>>();
 
-async function describeWorkerLog(directory: string, name: string) {
-  const path = join(directory, "_diag", name);
-  const cached = described.get(path);
-  if (cached) return cached;
-  const job = parseWorkerLog(name, await readFile(path, "utf8"));
-  // the id is logged after the rest, so a job without one is still starting
-  if (job?.recordId) described.set(path, job);
+export const jobUrlOf = ({
+  repository,
+  runId,
+  jobId,
+}: Pick<Job, "repository" | "runId" | "jobId">) =>
+  `https://github.com/${repository}/actions/runs/${runId}/job/${jobId}`;
+
+/** Returns the job of a worker log, parsed once per job. Its current step may be out of date. */
+export async function describeWorkerLog(directory: string, log: WorkerLog) {
+  const path = join(directory, "_diag", log.name);
+  // the id is logged after the rest, so a job without one is still starting, unless the log is old
+  const complete = Date.now() - workerLogStart(log.name) > MATCH_TOLERANCE_MS;
+  if (described.has(path)) return described.get(path);
+  const job = parseWorkerLog(log.name, await readWorkerLog(directory, log));
+  if (job?.id || complete) described.set(path, job);
   return job;
+}
+
+/** Returns when a worker log was started, or NaN when its name says nothing. */
+function workerLogStart(name: string) {
+  const [, date, time] = name.match(/^Worker_(\d{8})-(\d{6})-utc\.log$/) ?? [];
+  return Date.parse(
+    `${date}T${time}`.replace(/(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/, "$1-$2-$3T$4:$5:$6Z"),
+  );
+}
+
+/** Finds the worker log of a job the service log names, by start time and then by name. */
+async function findDetails(
+  directory: string,
+  logs: { log: WorkerLog; startedAt: number }[],
+  job: { name: string; startedAt: string },
+) {
+  const distance = (startedAt: number) => Math.abs(startedAt - Date.parse(job.startedAt));
+  const near = logs
+    .filter(({ startedAt }) => distance(startedAt) <= MATCH_TOLERANCE_MS)
+    .sort((a, b) => distance(a.startedAt) - distance(b.startedAt));
+  const candidates = await Promise.all(near.map(({ log }) => describeWorkerLog(directory, log)));
+  // short jobs can follow each other within the tolerance
+  const index = candidates.findIndex((item) => item?.name === job.name);
+  return { log: near[index]?.log, details: candidates[index] };
 }
 
 /** Returns the jobs a runner started since `since`, with workflow details where a worker log remains. */
@@ -26,33 +63,35 @@ export async function readJobHistory(directory: string, since: number, busy: boo
   const jobs = parseServiceLog(await readServiceLog(directory)).filter(
     (job) => Date.parse(job.startedAt) >= since,
   );
-  const logs = (await listWorkerLogs(directory)).map((name) => {
-    const [, date, time] = name.match(/^Worker_(\d{8})-(\d{6})-utc\.log$/) ?? [];
-    const iso = `${date}T${time}`.replace(
-      /(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,
-      "$1-$2-$3T$4:$5:$6Z",
-    );
-    return { name, startedAt: Date.parse(iso) };
-  });
+  const logs = (await listWorkerLogs(directory)).map((log) => ({
+    log,
+    startedAt: workerLogStart(log.name),
+  }));
+
+  // a job whose log is not there yet must not get the log of the one before it
+  const taken = new Set<WorkerLog>();
+  const matches: Awaited<ReturnType<typeof findDetails>>["details"][] = [];
+  for (const job of jobs) {
+    const free = logs.filter(({ log }) => !taken.has(log));
+    const { log, details } = await findDetails(directory, free, job);
+    if (log) taken.add(log);
+    matches.push(details);
+  }
 
   return Promise.all(
     jobs.map(async (job, index): Promise<JobRecordResponse> => {
-      const log = logs.find(
-        (item) => Math.abs(item.startedAt - Date.parse(job.startedAt)) <= MATCH_TOLERANCE_MS,
-      );
-      const details = log ? await describeWorkerLog(directory, log.name) : undefined;
-      const record = details?.recordId ? await findCacheRecord(details.recordId) : undefined;
+      const details = matches[index];
+      const record = details?.id ? await findCacheRecord(details.id) : undefined;
       // without a live worker, an unfinished job was cut off
       const stillRunning = busy && index === jobs.length - 1;
       return {
         ...job,
         result: job.result === JobResult.Running && !stillRunning ? JobResult.Unknown : job.result,
+        id: details?.id ?? null,
         runnerId: basename(directory),
         workflow: details?.workflow ?? null,
         repository: details?.repository ?? null,
-        runUrl: details
-          ? `https://github.com/${details.repository}/actions/runs/${details.runId}`
-          : null,
+        jobUrl: details ? jobUrlOf(details) : null,
         caches: record?.lookups ?? null,
       };
     }),

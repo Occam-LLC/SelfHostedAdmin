@@ -1,12 +1,8 @@
-import { Link, useRoute } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Col } from "@components/atoms/Col";
-import { Dot } from "@components/atoms/Dot";
 import { Icon } from "@components/atoms/Icon";
 import { Row } from "@components/atoms/Row";
 import { Select } from "@components/atoms/Select";
-import { Text } from "@components/atoms/Text";
-import { runnerStatuses } from "@configs/runnerStatuses";
-import { Runner, useListRunners } from "@generated/api";
 import { Locale, locales, useI18n } from "@i18n";
 import styles from "./Sidebar.css";
 
@@ -17,14 +13,14 @@ interface SidebarProps {
 
 const sections = [
   { href: "/", name: "overview" },
-  { href: "/history", name: "history" },
+  { href: "/jobs", name: "jobs" },
   { href: "/insights", name: "insights" },
+  { href: "/runners", name: "runners" },
   { href: "/machine", name: "machine" },
 ] as const;
 
-/** The navigation between sections and runners, and the language choice. */
+/** The navigation between sections, and the language choice. */
 export function Sidebar({ open, onToggle }: SidebarProps) {
-  const { data } = useListRunners({ query: { refetchInterval: 3000 } });
   const { locale, setLocale, t } = useI18n();
   return (
     <nav className={styles.root[open ? "open" : "closed"]}>
@@ -33,16 +29,6 @@ export function Sidebar({ open, onToggle }: SidebarProps) {
         <Col gap="xs">
           {sections.map((section) => (
             <SectionLink key={section.href} open={open} {...section} />
-          ))}
-        </Col>
-        <Col gap="xs">
-          {open && (
-            <Text size="sm" color="muted">
-              {t.nav.runners}
-            </Text>
-          )}
-          {data?.data.runners.map((runner) => (
-            <RunnerLink key={runner.id} runner={runner} open={open} />
           ))}
         </Col>
         <Select
@@ -90,24 +76,14 @@ function Brand({ open, onToggle }: SidebarProps) {
 type SectionLinkProps = (typeof sections)[number] & { open: boolean };
 
 function SectionLink({ href, name, open }: SectionLinkProps) {
-  const [active] = useRoute(href);
+  const [path] = useLocation();
+  // a detail screen belongs to the section of its list
+  const active = path === href || path.startsWith(`${href}/`);
   const { t } = useI18n();
   return (
     <Link href={href} className={styles.item[active ? "on" : "off"]} title={t.nav[name]}>
       <Icon name={name} />
       {open && <span>{t.nav[name]}</span>}
-    </Link>
-  );
-}
-
-function RunnerLink({ runner, open }: { runner: Runner; open: boolean }) {
-  const href = `/runners/${encodeURIComponent(runner.id)}`;
-  const [active] = useRoute(href);
-  const { t } = useI18n();
-  return (
-    <Link href={href} className={styles.item[active ? "on" : "off"]} title={runner.name}>
-      <Dot color={runnerStatuses[runner.status].color} label={t.runnerStatus[runner.status]} />
-      {open && <span>{runner.name}</span>}
     </Link>
   );
 }

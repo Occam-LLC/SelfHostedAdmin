@@ -6,6 +6,12 @@ const results: Record<string, JobResult> = {
   Canceled: JobResult.Canceled,
 };
 
+/** Returns when the oldest job in a runner's console output started, or null without one. */
+export function findFirstJobStart(text: string) {
+  const [, date, time] = text.match(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)Z: Running job: /m) ?? [];
+  return date ? `${date}T${time}Z` : null;
+}
+
 /** Pairs the start and completion lines of a runner's console output. A runner runs one job at a time. */
 export function parseServiceLog(text: string) {
   const line =

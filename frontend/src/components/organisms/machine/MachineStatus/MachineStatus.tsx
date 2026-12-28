@@ -11,8 +11,10 @@ import { formatDuration, formatGigabytes } from "@utils/format";
 /** Load of the machine the runners share. */
 export function MachineStatus() {
   const { t } = useI18n();
-  const { data } = useGetSystem({ query: { refetchInterval: 5000 } });
-  if (!data) return <Text color="muted">{t.state.loading}</Text>;
+  const { data, error } = useGetSystem({ query: { refetchInterval: 5000 } });
+  if (!data) {
+    return <Text color="muted">{error ? t.state.loadFailed : t.state.loading}</Text>;
+  }
   const system = data.data;
 
   const meters = [
@@ -36,6 +38,7 @@ export function MachineStatus() {
   return (
     <Card>
       <Col gap="md">
+        {!!error && <Text color="muted">{t.state.stale}</Text>}
         <Row>
           <Text size="lg">{system.hostname}</Text>
           <Text size="sm" color="muted">

@@ -36,10 +36,15 @@ describe("GET /api/storage", () => {
     measure.mockReset().mockImplementation(async (paths: string[]) => {
       return new Map(paths.map((path) => [path, sizes[basename(path)] ?? 3]));
     });
-    const body = (await (await api.request("/api/storage")).json()) as { items: object[] };
+    const body = (await (await api.request("/api/storage")).json()) as {
+      runnerIds: string[];
+      items: object[];
+    };
     const measured = measure.mock.calls.length;
     await api.request("/api/storage");
 
+    // measured, with nothing in it
+    expect(body.runnerIds).toContain("never-ran");
     expect(body.items).toEqual([
       { runnerId: "a", kind: "WORKSPACE", name: "repo", sizeBytes: 9 },
       { runnerId: "a", kind: "TOOLS", name: null, sizeBytes: 5 },

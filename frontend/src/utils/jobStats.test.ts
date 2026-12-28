@@ -1,10 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { JobRecord, JobResult } from "@generated/api";
-import { bucketJobs, groupByType, median, Period, summarize, utilization } from "./jobStats";
+import {
+  bucketJobs,
+  groupByType,
+  median,
+  Period,
+  periodStart,
+  summarize,
+  utilization,
+} from "./jobStats";
 
 const now = Date.parse("2026-01-02T12:30:00Z");
 
 const job = (minutesAgo: number, minutes: number, result: JobResult, name = "build") => ({
+  id: null,
   runnerId: "r",
   name,
   result,
@@ -12,7 +21,7 @@ const job = (minutesAgo: number, minutes: number, result: JobResult, name = "bui
   completedAt: new Date(now - (minutesAgo - minutes) * 60_000).toISOString(),
   workflow: "CI",
   repository: "o/r",
-  runUrl: null,
+  jobUrl: null,
   caches: null,
 });
 
@@ -41,19 +50,38 @@ describe("job statistics", () => {
   });
 
   test("measures utilization from the first job when history is short", () => {
-    expect(utilization(jobs, 2, 0, now)).toBeCloseTo(12 / 180);
+    const since = (minutesAgo: number) => ({
+      firstJobAt: new Date(now - minutesAgo * 60_000).toISOString(),
+    });
+
+    expect(utilization(jobs, [since(90), since(30)], 0, now)).toBeCloseTo(12 / 180);
+    // the runners were idle before the first job of the period
+    expect(utilization(jobs, [since(9000)], now - 600 * 60_000, now)).toBeCloseTo(12 / 600);
+    expect(utilization([], [{ firstJobAt: null }], 0, now)).toBeNull();
   });
 
   test("puts each job in its hour", () => {
     const buckets = bucketJobs(jobs, Period.Day, now);
 
-    expect(buckets).toHaveLength(24);
+    expect(buckets).toHaveLength(25);
     expect(
       buckets.slice(-2).map(({ succeeded, failed, other }) => [succeeded, failed, other]),
     ).toEqual([
       [0, 0, 1],
       [1, 1, 0],
     ]);
+  });
+
+  test.each(Object.values(Period))("charts every job of the period: %s", (period) => {
+    const hourly = Array.from({ length: 24 * 31 }, (_, hours) =>
+      job(hours * 60 + 1, 1, JobResult.SUCCEEDED),
+    ).filter((item) => Date.parse(item.startedAt) >= periodStart(period, now));
+    const charted = bucketJobs(hourly, period, now).reduce(
+      (sum, { succeeded }) => sum + succeeded,
+      0,
+    );
+
+    expect(charted).toBe(hourly.length);
   });
 
   test("lists the job kind that used the most time first", () => {

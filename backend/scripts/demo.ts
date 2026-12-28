@@ -2,7 +2,7 @@
  * Serves the dashboard with made-up runners, for screenshots and for trying it without a runner.
  * Run `bun run build` first, then `bun run demo`.
  */
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -48,7 +48,7 @@ const stamp = (time: number) => `${iso(time).replace("T", " ")}Z`;
 const fileStamp = (time: number) => iso(time).replace(/[-:]/g, "").replace("T", "-");
 
 const workerLog = (repository: string, workflow: string, job: string, id: number) => `
-[INFO JobRunner] Job ID 00000000-0000-0000-0000-${String(id).padStart(12, "0")}
+[INFO JobRunner] Job ID ${jobId(id)}
   "jobDisplayName": "${job}",
   { "k": "repository", "v": "${repository}" }
   { "k": "run_id", "v": "${1_000_000 + id}" }
@@ -56,7 +56,26 @@ const workerLog = (repository: string, workflow: string, job: string, id: number
   { "k": "check_run_id", "v": ${2_000_000 + id}.0 }
 `;
 
+const jobId = (id: number) => `00000000-0000-0000-0000-${String(id).padStart(12, "0")}`;
+
+/** Writes steps the way the worker log does. A step without a result is still running. */
+function stepsLog(start: number, steps: readonly (readonly [string, number, string | null])[]) {
+  let at = start;
+  return steps
+    .flatMap(([name, seconds, result]) => {
+      const begin = `[${stamp(at)} INFO StepsRunner] Processing step: DisplayName='${name}'`;
+      at += seconds * 1000;
+      const end = `[${stamp(at)} INFO StepsRunner] No need for updating job result with current step result '${result}'.`;
+      return result ? [begin, end] : [begin];
+    })
+    .join("\n");
+}
+
+const pageLog = (start: number, lines: string[]) =>
+  lines.map((line, index) => `${iso(start + index * 700)}.000Z ${line}\n`).join("");
+
 const data = join(root, ".data");
+const savedLogs = join(data, "logs");
 // what the dashboard would have recorded while the past jobs ran
 const records: Record<string, object> = {};
 
@@ -91,8 +110,32 @@ for (const runner of runners) {
     lines.push(`${stamp(time)}: Running job: ${job}`);
     lines.push(`${stamp(time + duration)}: Job ${job} completed with result: ${result}`);
     const log = join(directory, "_diag", `Worker_${fileStamp(time)}-utc.log`);
-    await writeFile(log, workerLog(runner.repository, workflow, job, ++id));
-    records[`00000000-0000-0000-0000-${String(id).padStart(12, "0")}`] = {
+    const seconds = Math.floor(duration / 1000);
+    const steps = stepsLog(time, [
+      ["Run actions/checkout@v5", 6, "Succeeded"],
+      ["Install dependencies", 30, "Succeeded"],
+      [`Run ${job}`, seconds - 38, result],
+      ["Upload the report", 0, result === "Succeeded" ? "Succeeded" : "Skipped"],
+    ]);
+    await writeFile(log, workerLog(runner.repository, workflow, job, ++id) + steps);
+    // older logs are gone, to show what that looks like
+    if (time > Date.now() - 7 * DAY) {
+      await mkdir(join(savedLogs, jobId(id)), { recursive: true });
+      const saved = join(savedLogs, jobId(id), "1.log");
+      const output = pageLog(time, [
+        "##[group]Run bun install",
+        "bun install",
+        "##[endgroup]",
+        `##[group]Run bun run ${job}`,
+        `bun run ${job}`,
+        "##[endgroup]",
+        result === "Succeeded" ? `${job} finished` : `##[error]${job} ${result.toLowerCase()}`,
+      ]);
+      await writeFile(saved, output);
+      await writeFile(join(savedLogs, jobId(id), "complete"), "");
+      await utimes(saved, new Date(time + duration), new Date(time + duration));
+    }
+    records[jobId(id)] = {
       recordedAt: time,
       seenUntil: "",
       lookups:
@@ -112,34 +155,19 @@ for (const runner of runners) {
     const [workflow, job] = runner.jobs[0];
     const started = Date.now() - 3 * MINUTE;
     lines.push(`${stamp(started)}: Running job: ${job}`);
-    const steps = (
-      [
-        ["Run actions/checkout@v5", 6, "Succeeded"],
-        ["Run actions/setup-node@v5", 9, "Succeeded"],
-        ["Restore the build cache", 14, "Succeeded"],
-        ["Update snapshots", 0, "Skipped"],
-        ["Install dependencies", 41, "Succeeded"],
-        ["Run tests", 0, null],
-      ] as const
-    )
-      .reduce<{ at: number; lines: string[] }>(
-        ({ at, lines }, [name, seconds, result]) => {
-          const log = (time: number, text: string) =>
-            lines.push(`[${stamp(time)} INFO StepsRunner] ${text}`);
-          log(at, `Processing step: DisplayName='${name}'`);
-          const end = at + seconds * 1000;
-          if (result)
-            log(end, `No need for updating job result with current step result '${result}'.`);
-          return { at: end, lines };
-        },
-        { at: started + 3000, lines: [] },
-      )
-      .lines.join("\n");
+    const steps = stepsLog(started + 3000, [
+      ["Run actions/checkout@v5", 6, "Succeeded"],
+      ["Run actions/setup-node@v5", 9, "Succeeded"],
+      ["Restore the build cache", 14, "Succeeded"],
+      ["Update snapshots", 0, "Skipped"],
+      ["Install dependencies", 41, "Succeeded"],
+      ["Run tests", 0, null],
+    ]);
     await writeFile(
       join(directory, "_diag", `Worker_${fileStamp(started)}-utc.log`),
       workerLog(runner.repository, workflow, job, ++id) + steps,
     );
-    const output = [
+    const output = pageLog(started, [
       "Cache hit for: node-cache-Linux-x64-npm-5f1c0a7e",
       "Cache restored from key: node-cache-Linux-x64-npm-5f1c0a7e",
       "Cache hit for restore-key: build-main-41d09be2",
@@ -153,9 +181,9 @@ for (const runner of runners) {
           (behavior) => `(pass) ${area} > ${behavior} [${(random() * 90 + 5).toFixed(2)}ms]`,
         ),
       ),
-    ].map((line, index) => `${iso(started + index * 700)}.000Z ${line}`);
-    const page = `timeline_00000000-0000-0000-0000-${String(id).padStart(12, "0")}_1.log`;
-    await writeFile(join(directory, "_diag", "pages", page), `${output.join("\n")}\n`);
+    ]);
+    const page = `timeline_${jobId(id)}_1.log`;
+    await writeFile(join(directory, "_diag", "pages", page), output);
   }
   if (runner.state !== "stopped") {
     const repository = runner.repository.split("/")[1]!;
@@ -175,7 +203,7 @@ for (const runner of runners) {
   }
 }
 
-await mkdir(data);
+await mkdir(data, { recursive: true });
 await writeFile(join(data, "caches.json"), JSON.stringify(records));
 
 const server = Bun.spawn(["bun", "run", join(import.meta.dir, "../src/index.ts")], {

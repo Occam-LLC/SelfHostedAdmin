@@ -1,9 +1,12 @@
-import { Route, Switch } from "wouter";
+import { Redirect, Route, Switch, useSearch } from "wouter";
 import { DashboardPage } from "@components/pages/DashboardPage";
-import { HistoryPage } from "@components/pages/HistoryPage";
 import { InsightsPage } from "@components/pages/InsightsPage";
+import { JobPage } from "@components/pages/JobPage";
+import { JobsPage } from "@components/pages/JobsPage";
 import { MachinePage } from "@components/pages/MachinePage";
+import { NotFoundPage } from "@components/pages/NotFoundPage";
 import { RunnerPage } from "@components/pages/RunnerPage";
+import { RunnersPage } from "@components/pages/RunnersPage";
 import { AppLayout } from "@components/templates/AppLayout";
 
 export function Routes() {
@@ -11,13 +14,23 @@ export function Routes() {
     <AppLayout>
       <Switch>
         <Route path="/" component={DashboardPage} />
-        <Route path="/history" component={HistoryPage} />
+        <Route path="/jobs" component={JobsPage} />
+        <Route path="/jobs/:jobId">{({ jobId }) => <JobPage key={jobId} jobId={jobId} />}</Route>
+        <Route path="/history" component={HistoryRedirect} />
         <Route path="/insights" component={InsightsPage} />
-        <Route path="/machine" component={MachinePage} />
+        <Route path="/runners" component={RunnersPage} />
         <Route path="/runners/:runnerId">
-          {({ runnerId }) => <RunnerPage runnerId={decodeURIComponent(runnerId)} />}
+          {({ runnerId }) => <RunnerPage runnerId={runnerId} />}
         </Route>
+        <Route path="/machine" component={MachinePage} />
+        <Route component={NotFoundPage} />
       </Switch>
     </AppLayout>
   );
+}
+
+/** The job list used to be at /history, with the same parameters. */
+function HistoryRedirect() {
+  const search = useSearch();
+  return <Redirect to={search ? `/jobs?${search}` : "/jobs"} replace />;
 }
