@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/gateways/processes", () => ({ listCommandLines: async () => [] }));
 
+const jobRecordId = "11111111-1111-1111-1111-111111111111";
 let home: string;
 
 const stamp = (date: Date) => `${date.toISOString().slice(0, 19).replace("T", " ")}Z`;
@@ -27,13 +28,21 @@ beforeAll(async () => {
   const name = startedAt.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
   await writeFile(
     join(runner, "_diag", `Worker_${name}-utc.log`),
-    `"jobDisplayName": "build"
+    `[INFO JobRunner] Job ID ${jobRecordId}
+"jobDisplayName": "build"
 { "k": "repository", "v": "owner/repo" }
 { "k": "run_id", "v": "7" }
 { "k": "workflow", "v": "CI" }
 { "k": "check_run_id", "v": 8.0 }`,
   );
+  const lookups = [{ key: "npm-1", outcome: "HIT" }];
+  await mkdir(join(home, ".data"));
+  await writeFile(
+    join(home, ".data", "caches.json"),
+    JSON.stringify({ [jobRecordId]: { recordedAt: Date.now(), seenUntil: "", lookups } }),
+  );
   vi.stubEnv("RUNNERS_ROOT", home);
+  vi.stubEnv("DATA_DIR", join(home, ".data"));
 });
 
 afterAll(async () => {
@@ -42,7 +51,7 @@ afterAll(async () => {
 });
 
 describe("GET /api/jobs", () => {
-  it("returns recent jobs with their workflow, and no job as running without a worker", async () => {
+  it("returns recent jobs with their workflow and caches, and no job as running without a worker", async () => {
     const { api } = await import("../../src/routes");
     const body = (await (await api.request("/api/jobs")).json()) as { jobs: object[] };
 
@@ -52,6 +61,7 @@ describe("GET /api/jobs", () => {
         result: "UNKNOWN",
         workflow: "CI",
         runUrl: "https://github.com/owner/repo/actions/runs/7",
+        caches: [{ key: "npm-1", outcome: "HIT" }],
       },
     ]);
     expect(body.jobs).toHaveLength(1);

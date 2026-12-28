@@ -2,13 +2,14 @@ import { basename } from "node:path";
 import { createRoute, RouteHandler } from "@hono/zod-openapi";
 import { listCommandLines } from "../gateways/processes";
 import { env } from "../lib/env";
+import { findCacheRecord } from "../repositories/cacheRecords";
 import {
   findRunnerDirectories,
   readLatestWorkerLog,
   readRunnerConfig,
   readServiceLog,
 } from "../repositories/runnerFiles";
-import { RunnerListSchema, RunnerResponse, RunnerStatus } from "../schemas/runner";
+import { JobSchema, RunnerListSchema, RunnerResponse, RunnerStatus } from "../schemas/runner";
 import { detectStatus } from "../services/runners/detectStatus";
 import { parseWorkerLog } from "../services/runners/parseWorkerLog";
 
@@ -36,7 +37,8 @@ export const listRunnersHandler: RouteHandler<typeof listRunnersRoute> = async (
       const config = await readRunnerConfig(directory);
       const status = detectStatus(directory, commandLines);
       const log = status === RunnerStatus.Busy ? await readLatestWorkerLog(directory) : undefined;
-      const currentJob = log ? parseWorkerLog(log.name, log.text) : undefined;
+      const job = log && parseWorkerLog(log.name, log.text);
+      const record = job?.recordId ? await findCacheRecord(job.recordId) : undefined;
       const versions = [
         ...(await readServiceLog(directory)).matchAll(/runner version: '([\d.]+)'/g),
       ];
@@ -48,7 +50,7 @@ export const listRunnersHandler: RouteHandler<typeof listRunnersRoute> = async (
         agentId: config.agentId,
         gitHubUrl: config.gitHubUrl,
         status,
-        currentJob: currentJob ?? null,
+        currentJob: job ? JobSchema.parse({ ...job, caches: record?.lookups ?? null }) : null,
       };
     }),
   );

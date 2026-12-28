@@ -14,6 +14,10 @@ export const formatPercent = (ratio: number | null) =>
 
 export const formatGigabytes = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 
+/** Formats a size in megabytes, or in gigabytes from one gigabyte. */
+export const formatBytes = (bytes: number) =>
+  bytes < 1024 ** 3 ? `${Math.round(bytes / 1024 ** 2)} MB` : formatGigabytes(bytes);
+
 export const formatDateTime = (time: number, locale: Locale) =>
   new Date(time).toLocaleString(locale, {
     month: "numeric",

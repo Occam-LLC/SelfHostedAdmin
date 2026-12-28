@@ -1,7 +1,28 @@
 import { z } from "@hono/zod-openapi";
+import { CacheLookupSchema } from "./cache";
 
 export const RunnerStatus = { Stopped: "STOPPED", Idle: "IDLE", Busy: "BUSY" } as const;
 export type RunnerStatus = (typeof RunnerStatus)[keyof typeof RunnerStatus];
+
+export const StepResult = {
+  Running: "RUNNING",
+  Succeeded: "SUCCEEDED",
+  Failed: "FAILED",
+  Canceled: "CANCELED",
+  Skipped: "SKIPPED",
+  Unknown: "UNKNOWN",
+} as const;
+export type StepResult = (typeof StepResult)[keyof typeof StepResult];
+
+export const StepSchema = z
+  .object({
+    name: z.string(),
+    result: z.enum(StepResult).openapi("StepResult"),
+    startedAt: z.iso.datetime(),
+    completedAt: z.iso.datetime().nullable(),
+  })
+  .openapi("Step");
+export type Step = z.infer<typeof StepSchema>;
 
 export const JobSchema = z
   .object({
@@ -13,6 +34,10 @@ export const JobSchema = z
     startedAt: z.iso.datetime(),
     currentStep: z.string().nullable(),
     stepCount: z.number().int(),
+    /** The steps reached so far. */
+    steps: z.array(StepSchema),
+    /** Null until the job's log has been read. */
+    caches: z.array(CacheLookupSchema).nullable(),
   })
   .openapi("Job");
 export type Job = z.infer<typeof JobSchema>;

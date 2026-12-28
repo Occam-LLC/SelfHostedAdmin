@@ -14,6 +14,7 @@ const record = (result: JobResult, minutes: number) => ({
   workflow: "CI",
   repository: "o/r",
   runUrl: null,
+  caches: null,
 });
 
 const runner = (status: RunnerStatus, runningFor?: number) => ({
@@ -36,6 +37,8 @@ const runner = (status: RunnerStatus, runningFor?: number) => ({
           startedAt: at(runningFor),
           currentStep: null,
           stepCount: 0,
+          steps: [],
+          caches: null,
         },
 });
 

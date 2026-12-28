@@ -110,6 +110,21 @@
           },
           "stepCount": {
             "type": "integer"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            }
+          },
+          "caches": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CacheLookup"
+            }
           }
         },
         "required": [
@@ -120,7 +135,74 @@
           "jobId",
           "startedAt",
           "currentStep",
-          "stepCount"
+          "stepCount",
+          "steps",
+          "caches"
+        ]
+      },
+      "Step": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/StepResult"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "name",
+          "result",
+          "startedAt",
+          "completedAt"
+        ]
+      },
+      "StepResult": {
+        "type": "string",
+        "enum": [
+          "RUNNING",
+          "SUCCEEDED",
+          "FAILED",
+          "CANCELED",
+          "SKIPPED",
+          "UNKNOWN"
+        ]
+      },
+      "CacheLookup": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/CacheOutcome"
+          }
+        },
+        "required": [
+          "key",
+          "outcome"
+        ]
+      },
+      "CacheOutcome": {
+        "type": "string",
+        "enum": [
+          "HIT",
+          "PARTIAL",
+          "MISS"
         ]
       },
       "LogStream": {
@@ -181,6 +263,15 @@
               "null"
             ],
             "format": "uri"
+          },
+          "caches": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CacheLookup"
+            }
           }
         },
         "required": [
@@ -191,7 +282,8 @@
           "completedAt",
           "workflow",
           "repository",
-          "runUrl"
+          "runUrl",
+          "caches"
         ]
       },
       "JobResult": {
@@ -202,6 +294,60 @@
           "FAILED",
           "CANCELED",
           "UNKNOWN"
+        ]
+      },
+      "Storage": {
+        "type": "object",
+        "properties": {
+          "measuredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorageItem"
+            }
+          }
+        },
+        "required": [
+          "measuredAt",
+          "items"
+        ]
+      },
+      "StorageItem": {
+        "type": "object",
+        "properties": {
+          "runnerId": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StorageKind"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sizeBytes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runnerId",
+          "kind",
+          "name",
+          "sizeBytes"
+        ]
+      },
+      "StorageKind": {
+        "type": "string",
+        "enum": [
+          "TOOLS",
+          "ACTIONS",
+          "WORKSPACE",
+          "OTHER"
         ]
       },
       "System": {
@@ -316,6 +462,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/JobList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/storage": {
+      "get": {
+        "operationId": "getStorage",
+        "tags": [
+          "Storage"
+        ],
+        "summary": "Get the disk space the runners' work folders take, measured at most every 10 minutes",
+        "responses": {
+          "200": {
+            "description": "Disk usage by runner and folder",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Storage"
                 }
               }
             }

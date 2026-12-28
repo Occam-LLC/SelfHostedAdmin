@@ -56,6 +56,10 @@ const workerLog = (repository: string, workflow: string, job: string, id: number
   { "k": "check_run_id", "v": ${2_000_000 + id}.0 }
 `;
 
+const data = join(root, ".data");
+// what the dashboard would have recorded while the past jobs ran
+const records: Record<string, object> = {};
+
 let id = 0;
 for (const runner of runners) {
   const directory = join(root, runner.name);
@@ -88,6 +92,17 @@ for (const runner of runners) {
     lines.push(`${stamp(time + duration)}: Job ${job} completed with result: ${result}`);
     const log = join(directory, "_diag", `Worker_${fileStamp(time)}-utc.log`);
     await writeFile(log, workerLog(runner.repository, workflow, job, ++id));
+    records[`00000000-0000-0000-0000-${String(id).padStart(12, "0")}`] = {
+      recordedAt: time,
+      seenUntil: "",
+      lookups:
+        job === "lint"
+          ? []
+          : [
+              { key: "node-cache-Linux-x64-npm-5f1c0a7e", outcome: "HIT" },
+              { key: "build-main-41d09be2", outcome: random() < 0.3 ? "MISS" : "PARTIAL" },
+            ],
+    };
     // jobs cluster in the last day, so that the 24 hour views have something to show
     const gap = time > Date.now() - DAY ? 40 : 300;
     time += duration + random() * gap * MINUTE;
@@ -97,14 +112,39 @@ for (const runner of runners) {
     const [workflow, job] = runner.jobs[0];
     const started = Date.now() - 3 * MINUTE;
     lines.push(`${stamp(started)}: Running job: ${job}`);
-    const steps = ["Set up job", "Run actions/checkout@v5", "Install dependencies", "Run tests"]
-      .map((step) => `[INFO StepsRunner] Processing step: DisplayName='${step}'`)
-      .join("\n");
+    const steps = (
+      [
+        ["Run actions/checkout@v5", 6, "Succeeded"],
+        ["Run actions/setup-node@v5", 9, "Succeeded"],
+        ["Restore the build cache", 14, "Succeeded"],
+        ["Update snapshots", 0, "Skipped"],
+        ["Install dependencies", 41, "Succeeded"],
+        ["Run tests", 0, null],
+      ] as const
+    )
+      .reduce<{ at: number; lines: string[] }>(
+        ({ at, lines }, [name, seconds, result]) => {
+          const log = (time: number, text: string) =>
+            lines.push(`[${stamp(time)} INFO StepsRunner] ${text}`);
+          log(at, `Processing step: DisplayName='${name}'`);
+          const end = at + seconds * 1000;
+          if (result)
+            log(end, `No need for updating job result with current step result '${result}'.`);
+          return { at: end, lines };
+        },
+        { at: started + 3000, lines: [] },
+      )
+      .lines.join("\n");
     await writeFile(
       join(directory, "_diag", `Worker_${fileStamp(started)}-utc.log`),
       workerLog(runner.repository, workflow, job, ++id) + steps,
     );
     const output = [
+      "Cache hit for: node-cache-Linux-x64-npm-5f1c0a7e",
+      "Cache restored from key: node-cache-Linux-x64-npm-5f1c0a7e",
+      "Cache hit for restore-key: build-main-41d09be2",
+      "Cache restored from key: build-main-41d09be2",
+      "Cache not found for input keys: playwright-1.58.0",
       "##[group]Run bun test",
       "bun test",
       "##[endgroup]",
@@ -117,6 +157,14 @@ for (const runner of runners) {
     const page = `timeline_00000000-0000-0000-0000-${String(id).padStart(12, "0")}_1.log`;
     await writeFile(join(directory, "_diag", "pages", page), `${output.join("\n")}\n`);
   }
+  if (runner.state !== "stopped") {
+    const repository = runner.repository.split("/")[1]!;
+    const sizes = { _tool: 24, _actions: 3, [repository]: 60, _temp: 1 };
+    for (const [name, megabytes] of Object.entries(sizes)) {
+      await mkdir(join(directory, "_work", name), { recursive: true });
+      await writeFile(join(directory, "_work", name, "data"), Buffer.alloc(megabytes * 2 ** 20, 1));
+    }
+  }
   await writeFile(join(logs, "stdout.log"), `${lines.join("\n")}\n`);
 
   // the dashboard reads the state from process names, so stand-ins are enough
@@ -127,8 +175,11 @@ for (const runner of runners) {
   }
 }
 
+await mkdir(data);
+await writeFile(join(data, "caches.json"), JSON.stringify(records));
+
 const server = Bun.spawn(["bun", "run", join(import.meta.dir, "../src/index.ts")], {
-  env: { ...process.env, RUNNERS_ROOT: root, PORT: process.env.PORT ?? "43111" },
+  env: { ...process.env, RUNNERS_ROOT: root, DATA_DIR: data, PORT: process.env.PORT ?? "43111" },
   stdout: "inherit",
   stderr: "inherit",
 });

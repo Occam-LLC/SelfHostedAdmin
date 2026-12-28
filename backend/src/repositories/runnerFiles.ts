@@ -1,12 +1,13 @@
 import { existsSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { readdir, readFile, stat } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 
 const RunnerConfigSchema = z.object({
   agentId: z.coerce.number().int(),
   agentName: z.string(),
   gitHubUrl: z.url(),
+  workFolder: z.string().min(1).default("_work"),
 });
 
 /** Returns every directory directly under `root` that holds a configured runner. */
@@ -24,6 +25,16 @@ export async function readRunnerConfig(directory: string) {
   const text = await readFile(join(directory, ".runner"), "utf8");
   // config.sh writes the file with a byte order mark, which JSON.parse rejects
   return RunnerConfigSchema.parse(JSON.parse(text.replace(/^\uFEFF/, "")));
+}
+
+/** Returns every directory directly under a runner's work folder. */
+export async function findWorkDirectories(directory: string) {
+  const { workFolder } = await readRunnerConfig(directory);
+  const work = resolve(directory, workFolder);
+  if (!existsSync(work)) return [];
+  return (await readdir(work, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => join(work, entry.name));
 }
 
 /** Returns the worker log file names, oldest first. */
@@ -52,6 +63,10 @@ export async function readServiceLog(directory: string) {
   const plist = (await readFile(serviceFile, "utf8")).trim();
   const log = join(dirname(plist), "..", "Logs", basename(plist, ".plist"), "stdout.log");
   return existsSync(log) ? await readFile(log, "utf8") : "";
+}
+
+export async function getWorkerLogSize(directory: string, name: string) {
+  return (await stat(join(directory, "_diag", name))).size;
 }
 
 export async function readLatestWorkerLog(directory: string) {

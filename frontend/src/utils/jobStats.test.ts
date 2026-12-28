@@ -13,6 +13,7 @@ const job = (minutesAgo: number, minutes: number, result: JobResult, name = "bui
   workflow: "CI",
   repository: "o/r",
   runUrl: null,
+  caches: null,
 });
 
 const jobs: JobRecord[] = [
