@@ -1,0 +1,349 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SelfHostedAdmin API",
+    "version": "0.1.0"
+  },
+  "components": {
+    "schemas": {
+      "RunnerList": {
+        "type": "object",
+        "properties": {
+          "runners": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Runner"
+            }
+          }
+        },
+        "required": [
+          "runners"
+        ]
+      },
+      "Runner": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "directory": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "agentId": {
+            "type": "integer"
+          },
+          "gitHubUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunnerStatus"
+          },
+          "currentJob": {
+            "$ref": "#/components/schemas/Job"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "directory",
+          "name",
+          "agentId",
+          "gitHubUrl",
+          "status",
+          "currentJob",
+          "version"
+        ]
+      },
+      "RunnerStatus": {
+        "type": "string",
+        "enum": [
+          "STOPPED",
+          "IDLE",
+          "BUSY"
+        ]
+      },
+      "Job": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "repository": {
+            "type": "string"
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "runId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "jobId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currentStep": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stepCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "repository",
+          "workflow",
+          "runId",
+          "jobId",
+          "startedAt",
+          "currentStep",
+          "stepCount"
+        ]
+      },
+      "LogStream": {
+        "type": "string"
+      },
+      "JobList": {
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobRecord"
+            }
+          }
+        },
+        "required": [
+          "jobs"
+        ]
+      },
+      "JobRecord": {
+        "type": "object",
+        "properties": {
+          "runnerId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/JobResult"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "workflow": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repository": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          }
+        },
+        "required": [
+          "runnerId",
+          "name",
+          "result",
+          "startedAt",
+          "completedAt",
+          "workflow",
+          "repository",
+          "runUrl"
+        ]
+      },
+      "JobResult": {
+        "type": "string",
+        "enum": [
+          "RUNNING",
+          "SUCCEEDED",
+          "FAILED",
+          "CANCELED",
+          "UNKNOWN"
+        ]
+      },
+      "System": {
+        "type": "object",
+        "properties": {
+          "hostname": {
+            "type": "string"
+          },
+          "cpuCount": {
+            "type": "integer"
+          },
+          "loadAverage": {
+            "type": "number"
+          },
+          "memoryUsedBytes": {
+            "type": "integer"
+          },
+          "memoryTotalBytes": {
+            "type": "integer"
+          },
+          "diskUsedBytes": {
+            "type": "integer"
+          },
+          "diskTotalBytes": {
+            "type": "integer"
+          },
+          "uptimeSeconds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hostname",
+          "cpuCount",
+          "loadAverage",
+          "memoryUsedBytes",
+          "memoryTotalBytes",
+          "diskUsedBytes",
+          "diskTotalBytes",
+          "uptimeSeconds"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/api/runners": {
+      "get": {
+        "operationId": "listRunners",
+        "tags": [
+          "Runners"
+        ],
+        "summary": "List the runners installed on this machine",
+        "responses": {
+          "200": {
+            "description": "Runners and what each one is doing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runners/{runnerId}/log": {
+      "get": {
+        "operationId": "streamRunnerLog",
+        "tags": [
+          "Runners"
+        ],
+        "summary": "Stream the log of the job a runner is running",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "runnerId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-sent events: `job` when a job starts, `log` with appended text",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogStream"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No runner has this id"
+          }
+        }
+      }
+    },
+    "/api/jobs": {
+      "get": {
+        "operationId": "listJobs",
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "List the jobs run on this machine in the last 30 days, newest first",
+        "responses": {
+          "200": {
+            "description": "Job history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system": {
+      "get": {
+        "operationId": "getSystem",
+        "tags": [
+          "System"
+        ],
+        "summary": "Get the load of this machine",
+        "responses": {
+          "200": {
+            "description": "Machine load",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/System"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

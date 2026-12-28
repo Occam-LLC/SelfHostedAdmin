@@ -1,0 +1,144 @@
+/**
+ * Serves the dashboard with made-up runners, for screenshots and for trying it without a runner.
+ * Run `bun run build` first, then `bun run demo`.
+ */
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+
+const runners = [
+  {
+    name: "web-runner",
+    repository: "acme/storefront",
+    state: "busy",
+    jobs: [
+      ["CI", "test", 6],
+      ["CI", "lint", 2],
+      ["Deploy", "deploy", 4],
+    ],
+  },
+  {
+    name: "api-runner",
+    repository: "acme/payments-api",
+    state: "idle",
+    jobs: [
+      ["CI", "integration", 9],
+      ["Release", "publish", 3],
+    ],
+  },
+  {
+    name: "mobile-runner",
+    repository: "acme/mobile",
+    state: "stopped",
+    jobs: [["Build", "ios", 14]],
+  },
+] as const;
+
+// a fixed seed keeps the demo the same from run to run
+let seed = 7;
+const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+const root = await mkdtemp(join(tmpdir(), "demo-runners-"));
+const children: Bun.Subprocess[] = [];
+const iso = (time: number) => new Date(time).toISOString().slice(0, 19);
+const stamp = (time: number) => `${iso(time).replace("T", " ")}Z`;
+const fileStamp = (time: number) => iso(time).replace(/[-:]/g, "").replace("T", "-");
+
+const workerLog = (repository: string, workflow: string, job: string, id: number) => `
+[INFO JobRunner] Job ID 00000000-0000-0000-0000-${String(id).padStart(12, "0")}
+  "jobDisplayName": "${job}",
+  { "k": "repository", "v": "${repository}" }
+  { "k": "run_id", "v": "${1_000_000 + id}" }
+  { "k": "workflow", "v": "${workflow}" }
+  { "k": "check_run_id", "v": ${2_000_000 + id}.0 }
+`;
+
+let id = 0;
+for (const runner of runners) {
+  const directory = join(root, runner.name);
+  const logs = join(root, "Library", "Logs", runner.name);
+  await mkdir(join(directory, "_diag", "pages"), { recursive: true });
+  await mkdir(join(directory, "bin"), { recursive: true });
+  await mkdir(logs, { recursive: true });
+  await writeFile(
+    join(directory, ".runner"),
+    JSON.stringify({
+      agentId: 1,
+      agentName: runner.name,
+      gitHubUrl: `https://github.com/${runner.repository}`,
+    }),
+  );
+  await writeFile(
+    join(directory, ".service"),
+    join(root, "Library", "LaunchAgents", `${runner.name}.plist`),
+  );
+
+  const lines = ["Current runner version: '2.339.1'"];
+  let time = Date.now() - 29 * DAY;
+  const end = Date.now() - 20 * MINUTE;
+  while (time < end) {
+    const [workflow, job, minutes] = runner.jobs[Math.floor(random() * runner.jobs.length)]!;
+    const duration = minutes * MINUTE * (0.8 + random() * 0.4);
+    const roll = random();
+    const result = roll < 0.07 ? "Failed" : roll < 0.1 ? "Canceled" : "Succeeded";
+    lines.push(`${stamp(time)}: Running job: ${job}`);
+    lines.push(`${stamp(time + duration)}: Job ${job} completed with result: ${result}`);
+    const log = join(directory, "_diag", `Worker_${fileStamp(time)}-utc.log`);
+    await writeFile(log, workerLog(runner.repository, workflow, job, ++id));
+    // jobs cluster in the last day, so that the 24 hour views have something to show
+    const gap = time > Date.now() - DAY ? 40 : 300;
+    time += duration + random() * gap * MINUTE;
+  }
+
+  if (runner.state === "busy") {
+    const [workflow, job] = runner.jobs[0];
+    const started = Date.now() - 3 * MINUTE;
+    lines.push(`${stamp(started)}: Running job: ${job}`);
+    const steps = ["Set up job", "Run actions/checkout@v5", "Install dependencies", "Run tests"]
+      .map((step) => `[INFO StepsRunner] Processing step: DisplayName='${step}'`)
+      .join("\n");
+    await writeFile(
+      join(directory, "_diag", `Worker_${fileStamp(started)}-utc.log`),
+      workerLog(runner.repository, workflow, job, ++id) + steps,
+    );
+    const output = [
+      "##[group]Run bun test",
+      "bun test",
+      "##[endgroup]",
+      ...["cart", "checkout", "catalog", "search", "account", "orders"].flatMap((area) =>
+        ["renders", "validates input", "handles errors", "saves changes"].map(
+          (behavior) => `(pass) ${area} > ${behavior} [${(random() * 90 + 5).toFixed(2)}ms]`,
+        ),
+      ),
+    ].map((line, index) => `${iso(started + index * 700)}.000Z ${line}`);
+    const page = `timeline_00000000-0000-0000-0000-${String(id).padStart(12, "0")}_1.log`;
+    await writeFile(join(directory, "_diag", "pages", page), `${output.join("\n")}\n`);
+  }
+  await writeFile(join(logs, "stdout.log"), `${lines.join("\n")}\n`);
+
+  // the dashboard reads the state from process names, so stand-ins are enough
+  const programs = { busy: ["Listener", "Worker"], idle: ["Listener"], stopped: [] }[runner.state];
+  for (const program of programs) {
+    const argv0 = join(directory, "bin", `Runner.${program}`);
+    children.push(Bun.spawn(["sleep", "3600"], { argv0 }));
+  }
+}
+
+const server = Bun.spawn(["bun", "run", join(import.meta.dir, "../src/index.ts")], {
+  env: { ...process.env, RUNNERS_ROOT: root, PORT: process.env.PORT ?? "43111" },
+  stdout: "inherit",
+  stderr: "inherit",
+});
+
+async function stop() {
+  for (const child of [server, ...children]) child.kill();
+  await rm(root, { recursive: true, force: true });
+  process.exit(0);
+}
+process.on("SIGINT", stop);
+process.on("SIGTERM", stop);
+await server.exited;
+await stop();

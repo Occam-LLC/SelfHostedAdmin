@@ -3,17 +3,25 @@
   "version": "0.1.0",
   "description": "Web admin dashboard for GitHub self-hosted runners",
   "license": "MIT",
+  "private": true,
   "type": "module",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
   "scripts": {
-    "dev": "bun run --watch src/index.ts",
-    "start": "bun run src/index.ts",
-    "typecheck": "tsc --noEmit"
-  },
-  "dependencies": {
-    "hono": "^4"
+    "codegen": "bun run --filter backend openapi && bun run --filter frontend codegen",
+    "dev": "bun run codegen && bun run --filter '*' dev",
+    "build": "bun run codegen && bun run --filter frontend build",
+    "start": "bun run --filter backend start",
+    "test": "bun run --filter '*' test",
+    "demo": "bun run backend/scripts/demo.ts",
+    "screenshots": "bun run backend/scripts/screenshots.ts",
+    "verify": "bun fmt --check && bun lint --deny-warnings . && bun check -b",
+    "typecheck": "bun run codegen && git diff --exit-code backend/openapi.json && bun run verify && bun run test && bun run build"
   },
   "devDependencies": {
-    "@types/bun": "latest",
-    "typescript": "^5"
+    "@types/bun": "^1",
+    "typescript": "^7"
   }
 }

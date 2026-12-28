@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "jsx": "react-jsx",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["bun", "vite/client"],
+    "paths": {
+      "@components/*": ["./src/components/*"],
+      "@configs/*": ["./src/configs/*"],
+      "@utils/*": ["./src/utils/*"],
+      "@generated/*": ["./src/generated/*"],
+      "@i18n": ["./src/i18n"]
+    }
+  },
+  "include": ["src", "vite.config.ts", "orval.config.ts"]
+}

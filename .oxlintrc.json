@@ -1,0 +1,9 @@
+{
+  "plugins": ["typescript", "react", "unicorn", "oxc"],
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error"
+  },
+  "ignorePatterns": ["**/generated/**", "**/dist/**", "**/coverage/**"]
+}

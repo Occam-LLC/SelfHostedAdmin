@@ -1,0 +1,7 @@
+[install]
+minimumReleaseAge = 259200
+
+[fmt]
+printWidth = 100
+
+[lint]

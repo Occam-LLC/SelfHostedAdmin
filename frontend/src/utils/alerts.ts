@@ -1,0 +1,83 @@
+import { JobRecord, JobResult, Runner, RunnerStatus, System } from "@generated/api";
+import { usualDuration } from "./jobStats";
+
+export const AlertKind = {
+  Stopped: "STOPPED",
+  Slow: "SLOW",
+  Failures: "FAILURES",
+  Disk: "DISK",
+} as const;
+
+/** What is wrong, with the values its message needs. */
+export type Alert = { key: string; severity: Severity; href: string } & (
+  | { kind: typeof AlertKind.Stopped; runner: string }
+  | { kind: typeof AlertKind.Slow; job: string; usualMs: number }
+  | { kind: typeof AlertKind.Failures; count: number }
+  | { kind: typeof AlertKind.Disk }
+);
+
+export const Severity = { Critical: "CRITICAL", Warning: "WARNING" } as const;
+export type Severity = (typeof Severity)[keyof typeof Severity];
+
+const DAY = 24 * 3_600_000;
+// a short job that doubles is noise, not a hang
+const SLOW_MARGIN_MS = 60_000;
+const DISK_LIMIT = 0.9;
+
+/** What the owner of the machine should look at now, most severe first. */
+export function findAlerts(
+  runners: Runner[],
+  jobs: JobRecord[],
+  system: System | undefined,
+  now: number,
+) {
+  const alerts: Alert[] = [];
+
+  for (const runner of runners) {
+    const href = `/runners/${encodeURIComponent(runner.id)}`;
+    if (runner.status === RunnerStatus.STOPPED) {
+      alerts.push({
+        key: runner.id,
+        severity: Severity.Critical,
+        href,
+        kind: AlertKind.Stopped,
+        runner: runner.name,
+      });
+    }
+    const job = runner.currentJob;
+    if (!job) continue;
+    const usualMs = usualDuration(jobs, job, now);
+    const elapsed = now - Date.parse(job.startedAt);
+    if (usualMs !== null && elapsed > usualMs * 2 && elapsed > usualMs + SLOW_MARGIN_MS) {
+      alerts.push({
+        key: `slow ${runner.id}`,
+        severity: Severity.Warning,
+        href,
+        kind: AlertKind.Slow,
+        job: `${job.workflow} / ${job.name}`,
+        usualMs,
+      });
+    }
+  }
+  const count = jobs.filter(
+    (job) => job.result === JobResult.FAILED && Date.parse(job.startedAt) > now - DAY,
+  ).length;
+  if (count) {
+    alerts.push({
+      key: "failures",
+      severity: Severity.Warning,
+      href: "/history",
+      kind: AlertKind.Failures,
+      count,
+    });
+  }
+  if (system && system.diskUsedBytes / system.diskTotalBytes > DISK_LIMIT) {
+    alerts.push({
+      key: "disk",
+      severity: Severity.Critical,
+      href: "/machine",
+      kind: AlertKind.Disk,
+    });
+  }
+  return alerts.sort((a) => (a.severity === Severity.Critical ? -1 : 1));
+}
