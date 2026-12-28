@@ -1,4 +1,4 @@
-import { Redirect, Route, Switch, useSearch } from "wouter";
+import { Route, Switch } from "wouter";
 import { DashboardPage } from "@components/pages/DashboardPage";
 import { InsightsPage } from "@components/pages/InsightsPage";
 import { JobPage } from "@components/pages/JobPage";
@@ -18,7 +18,6 @@ export function Routes() {
         <Route path="/" component={DashboardPage} />
         <Route path="/jobs" component={JobsPage} />
         <Route path="/jobs/:jobId">{({ jobId }) => <JobPage key={jobId} jobId={jobId} />}</Route>
-        <Route path="/history" component={HistoryRedirect} />
         <Route path="/insights" component={InsightsPage} />
         <Route path="/runners" component={RunnersPage} />
         <Route path="/runners/new" component={NewRunnerPage} />
@@ -31,10 +30,4 @@ export function Routes() {
       </Switch>
     </AppLayout>
   );
-}
-
-/** The job list used to be at /history, with the same parameters. */
-function HistoryRedirect() {
-  const search = useSearch();
-  return <Redirect to={search ? `/jobs?${search}` : "/jobs"} replace />;
 }
