@@ -35,7 +35,32 @@ const item = style({
   selectors: { "&:hover": { background: theme.color.selected, color: theme.color.text } },
 });
 
+const runner = style([
+  item,
+  {
+    gridAutoFlow: "row",
+    gridTemplateColumns: "18px minmax(0, 1fr)",
+    justifyContent: "stretch",
+    justifyItems: "start",
+    padding: `6px ${theme.space.sm}`,
+    fontSize: theme.font.sm,
+  },
+]);
+
 const styles = {
+  // the line runs down from the middle of the folder's icon
+  contents: style({
+    listStyle: "none",
+    margin: `${theme.space.xs} 0 0 19px`,
+    padding: `0 0 0 ${theme.space.sm}`,
+    borderLeft: `1px solid ${theme.color.line}`,
+  }),
+  runner: styleVariants({
+    on: [runner, { background: theme.color.selected, color: theme.color.series, fontWeight: 600 }],
+    off: [runner],
+  }),
+  // cut names would hide the number at their end, the only thing that tells some runners apart
+  runnerName: style({ whiteSpace: "normal", overflowWrap: "anywhere" }),
   brand: style({
     display: "grid",
     gridAutoFlow: "column",
