@@ -36,7 +36,7 @@ Runner state is polled every 3 seconds; job logs are streamed with server-sent e
 
 ## Screens
 
-A collapsible sidebar switches between the five sections. Each screen answers one question.
+A collapsible sidebar switches between the five sections. The language is chosen at its foot, apart from them. Each screen answers one question.
 
 | Screen   | URL                  | Question                                              | Content                                                                     |
 | -------- | -------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------- |

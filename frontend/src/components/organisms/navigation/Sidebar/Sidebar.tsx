@@ -2,7 +2,6 @@ import { Link, useLocation } from "wouter";
 import { Col } from "@components/atoms/Col";
 import { Icon } from "@components/atoms/Icon";
 import { Row } from "@components/atoms/Row";
-import { Select } from "@components/atoms/Select";
 import { Locale, locales, useI18n } from "@i18n";
 import styles from "./Sidebar.css";
 
@@ -21,26 +20,15 @@ const sections = [
 
 /** The navigation between sections, and the language choice. */
 export function Sidebar({ open, onToggle }: SidebarProps) {
-  const { locale, setLocale, t } = useI18n();
   return (
     <nav className={styles.root[open ? "open" : "closed"]}>
-      <Col gap="lg">
-        <Brand open={open} onToggle={onToggle} />
-        <Col gap="xs">
-          {sections.map((section) => (
-            <SectionLink key={section.href} open={open} {...section} />
-          ))}
-        </Col>
-        <Select
-          label={t.nav.language}
-          value={locale}
-          onChange={setLocale}
-          options={Object.values(Locale).map((value) => ({
-            value,
-            label: locales[value][open ? "name" : "short"],
-          }))}
-        />
+      <Brand open={open} onToggle={onToggle} />
+      <Col gap="xs">
+        {sections.map((section) => (
+          <SectionLink key={section.href} open={open} {...section} />
+        ))}
       </Col>
+      <LanguageChoice open={open} />
     </nav>
   );
 }
@@ -85,5 +73,31 @@ function SectionLink({ href, name, open }: SectionLinkProps) {
       <Icon name={name} />
       {open && <span>{t.nav[name]}</span>}
     </Link>
+  );
+}
+
+/** The language, at the foot of the panel. The list itself is the browser's own. */
+function LanguageChoice({ open }: Pick<SidebarProps, "open">) {
+  const { locale, setLocale, t } = useI18n();
+  return (
+    <label className={styles.language} title={t.nav.language}>
+      <Icon name="language" />
+      {open && <span>{locales[locale].name}</span>}
+      <select
+        className={styles.languageList}
+        aria-label={t.nav.language}
+        value={locale}
+        onChange={(event) => {
+          const next = Object.values(Locale)[event.target.selectedIndex];
+          if (next) setLocale(next);
+        }}
+      >
+        {Object.values(Locale).map((value) => (
+          <option key={value} value={value}>
+            {locales[value].name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
