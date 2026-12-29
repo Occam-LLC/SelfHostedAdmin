@@ -1,7 +1,7 @@
 import { listUnmanagedRunners } from "../../repositories/managedRunners";
 import { readRunnerConfig } from "../../repositories/runnerFiles";
 import { Operation, OperationKind, OperationResponse } from "../../schemas/operation";
-import { nameOf, RunnerGroup, toKey } from "../runners/groupInstances";
+import { nameNew, RunnerGroup, toKey } from "../runners/groupInstances";
 import { listRunnerGroups } from "../runners/listRunnerGroups";
 import { listOperations } from "./runOperations";
 
@@ -31,7 +31,7 @@ async function describe(operation: Operation, runners: RunnerGroup[]): Promise<O
   return {
     ...known,
     runnerId: isThere ? runner.id : null,
-    runnerName: runner?.name ?? nameOf(operation),
+    runnerName: runner?.name ?? nameNew(operation, runners),
   };
 }
 

@@ -54,12 +54,12 @@ describe("GET /api/storage", () => {
     await api.request("/api/storage");
 
     // measured, with nothing in it
-    expect(body.runnerIds).toEqual(["a", "x"]);
+    expect(body.runnerIds).toEqual(["repo@a", "repo@x"]);
     expect(body.items).toEqual([
-      { runnerId: "a", kind: "WORKSPACE", name: "repo", sizeBytes: 18 },
-      { runnerId: "a", kind: "TOOLS", name: null, sizeBytes: 5 },
-      { runnerId: "a", kind: "OTHER", name: null, sizeBytes: 4 },
-      { runnerId: "a", kind: "ACTIONS", name: null, sizeBytes: 2 },
+      { runnerId: "repo@a", kind: "WORKSPACE", name: "repo", sizeBytes: 18 },
+      { runnerId: "repo@a", kind: "TOOLS", name: null, sizeBytes: 5 },
+      { runnerId: "repo@a", kind: "OTHER", name: null, sizeBytes: 4 },
+      { runnerId: "repo@a", kind: "ACTIONS", name: null, sizeBytes: 2 },
     ]);
     expect(measure).toHaveBeenCalledTimes(measured);
   });

@@ -251,7 +251,7 @@ describe("a runner with several registrations", { timeout: 30_000 }, () => {
     expect((await add("owner", ["etax-agent"])).status).toBe(202);
     await settle();
     const { runners } = await list();
-    expect(runners.map(({ id }) => id)).toEqual(["etax-agent@etax-agent", "etax-agent@owner"]);
+    expect(runners.map(({ id }) => id)).toEqual(["etax-agent", "owner"]);
   });
 
   it("stays in its runner group of the organization", async () => {
@@ -259,15 +259,15 @@ describe("a runner with several registrations", { timeout: 30_000 }, () => {
     await forget();
     await list();
     await vi.waitFor(async () => {
-      await resize("etax-agent@owner", 2);
+      await resize("owner", 2);
       await settle();
       expect(gitHub.state.runners.at(-1)).toMatchObject({ target: "owner", runner_group_id: 5 });
     });
-    expect((await find("etax-agent@owner"))?.instances).toHaveLength(2);
+    expect((await find("owner"))?.instances).toHaveLength(2);
   });
 
   it("stays stopped when it gets bigger", async () => {
-    const id = "etax-agent@owner";
+    const id = "owner";
     await call("POST", `/api/runners/${id}/operations`, { kind: "STOP" });
     await settle();
     await resize(id, 3);
@@ -281,7 +281,7 @@ describe("a runner with several registrations", { timeout: 30_000 }, () => {
 
   it("works with a GitHub App instead of a token", async () => {
     await call("DELETE", "/api/github");
-    expect((await resize("etax-agent@etax-agent", 4)).status).toBe(400);
+    expect((await resize("etax-agent", 4)).status).toBe(400);
     const { action } = (await (
       await call("POST", "/api/github/apps", { owner: "owner", origin: "https://example.com" })
     ).json()) as { action: string };
@@ -289,13 +289,13 @@ describe("a runner with several registrations", { timeout: 30_000 }, () => {
     const state = new URL(action).searchParams.get("state");
     await call("GET", `/api/github/apps/created?code=new-app&state=${state}`);
 
-    expect((await resize("etax-agent@etax-agent", 4)).status).toBe(202);
+    expect((await resize("etax-agent", 4)).status).toBe(202);
     await settle();
-    expect((await find("etax-agent@etax-agent"))?.instances).toHaveLength(4);
+    expect((await find("etax-agent"))?.instances).toHaveLength(4);
   });
 
   it("is deleted as a whole, each part after its own job", async () => {
-    const id = "etax-agent@etax-agent";
+    const id = "etax-agent";
     await call("POST", `/api/runners/${id}/operations`, { kind: "DELETE" });
     await vi.waitFor(async () => expect((await find(id))?.instances).toHaveLength(1), 10_000);
     expect(job.exitCode).toBeNull();
@@ -303,8 +303,7 @@ describe("a runner with several registrations", { timeout: 30_000 }, () => {
     job.kill();
     await settle();
     const { runners, removed } = await list();
-    // the one that is left does not need the longer address any more
-    expect(runners.map((runner) => runner.id)).toEqual(["etax-agent"]);
+    expect(runners.map((runner) => runner.id)).toEqual(["owner"]);
     expect(removed).toMatchObject([{ id }]);
     const { jobs } = await read<{ jobs: Job[] }>("/api/jobs");
     expect(jobs.filter(({ runnerId }) => runnerId === id)).toHaveLength(9);
@@ -315,8 +314,8 @@ describe("a runner with several registrations", { timeout: 30_000 }, () => {
     const directory = await install(20, ["etax-agent"], []);
     gitHub.state.runners.pop();
     await forget();
-    expect(await find("unknown@etax-agent")).toMatchObject({ customLabels: null });
-    expect((await resize("unknown@etax-agent", 2)).status).toBe(400);
+    expect(await find("etax-agent")).toMatchObject({ customLabels: null });
+    expect((await resize("etax-agent", 2)).status).toBe(400);
     const same = { gitHubUrl: REPOSITORY, customLabels: ["etax-agent"], parallelism: 1 };
     expect((await call("POST", "/api/runners", same)).status).toBe(400);
     expect(existsSync(directory)).toBe(true);

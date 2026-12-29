@@ -251,7 +251,6 @@ export const zhCN: Dictionary = {
     job: "工作流 / 作业",
     repository: "仓库",
     runner: "Runner",
-    labelAndRunner: "标签 / Runner",
     started: "开始时间",
     duration: "耗时",
     runs: "次数",

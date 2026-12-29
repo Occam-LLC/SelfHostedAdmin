@@ -258,7 +258,6 @@ export const en = {
     job: "Workflow / job",
     repository: "Repository",
     runner: "Runner",
-    labelAndRunner: "Label / runner",
     started: "Started",
     duration: "Duration",
     runs: "Runs",

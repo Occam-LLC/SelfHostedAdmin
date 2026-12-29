@@ -37,7 +37,7 @@ export function RunningJobs({ runners, jobs, now }: RunningJobsProps) {
             <thead>
               <tr>
                 <th>{t.table.job}</th>
-                <th>{t.table.labelAndRunner}</th>
+                <th>{t.table.runner}</th>
                 <th>{t.running.step}</th>
                 <th>{t.running.elapsed}</th>
                 <th>{t.running.usual}</th>
