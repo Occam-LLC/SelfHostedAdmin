@@ -63,9 +63,7 @@ export const GitHubAppIdParamSchema = z.object({
     .openapi({ param: { name: "appId", in: "path" } }),
 });
 
-export const RepositoryListSchema = z
-  .object({ repositories: z.array(z.url()) })
-  .openapi("RepositoryList");
+export const AddressListSchema = z.object({ addresses: z.array(z.url()) }).openapi("AddressList");
 
 export const CommitSchema = z
   .object({ id: z.string(), committedAt: z.string(), title: z.string() })

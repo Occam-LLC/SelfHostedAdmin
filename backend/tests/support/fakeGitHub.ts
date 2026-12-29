@@ -98,6 +98,8 @@ export async function startFakeGitHub(root: string, targets = ["owner/repo"]) {
     installed: [] as string[],
     /** Whether the owner still has the GitHub App. */
     hasApp: true,
+    /** Whether the token may not read which organizations its user is in. */
+    hidesOrganizations: false,
   };
   const owner = targets[0]?.split("/")[0] ?? "";
   let nextId = 1;
@@ -177,6 +179,13 @@ export async function startFakeGitHub(root: string, targets = ["owner/repo"]) {
       return send(401, { message: "Bad credentials" });
     }
     if (url.pathname === "/user") return send(200, { login: "octocat" });
+    if (url.pathname === "/user/memberships/orgs") {
+      if (state.hidesOrganizations) return send(403, { message: "Resource not accessible" });
+      return send(200, [
+        { role: "admin", organization: { login: owner } },
+        { role: "member", organization: { login: "elsewhere" } },
+      ]);
+    }
     if (url.pathname === "/user/repos") {
       return send(200, [
         ...targets.map((target) => ({

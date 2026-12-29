@@ -105,7 +105,8 @@ export const zhCN: Dictionary = {
   newRunner: {
     heading: "添加 Runner",
     add: "添加",
-    targetNote: "仓库(owner/repository)或组织名称",
+    targetNote: "选择仓库或组织,或输入名称(owner/repository)",
+    targetMissing: "不在列表中?请在设置中添加仓库",
     labels: "附加标签(可选)",
     labelsNote: "用逗号分隔。操作系统和架构标签会自动添加。",
     notConnected: "连接 GitHub 后即可添加和删除 Runner。",

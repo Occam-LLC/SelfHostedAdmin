@@ -24,15 +24,15 @@ import {
   disconnectGitHubRoute,
   getGitHubStatusHandler,
   getGitHubStatusRoute,
-  listRepositoriesHandler,
-  listRepositoriesRoute,
+  listAddressesHandler,
+  listAddressesRoute,
 } from "../usecases/manageGitHubConnection";
 
 export const gitHub = new OpenAPIHono();
 gitHub.openapi(getGitHubStatusRoute, getGitHubStatusHandler);
 gitHub.openapi(connectGitHubRoute, connectGitHubHandler);
 gitHub.openapi(disconnectGitHubRoute, disconnectGitHubHandler);
-gitHub.openapi(listRepositoriesRoute, listRepositoriesHandler);
+gitHub.openapi(listAddressesRoute, listAddressesHandler);
 gitHub.openapi(createGitHubAppRoute, createGitHubAppHandler);
 gitHub.openapi(finishGitHubAppRoute, finishGitHubAppHandler);
 gitHub.openapi(removeGitHubAppRoute, removeGitHubAppHandler);

@@ -103,8 +103,8 @@ export async function createInstallationToken(app: GitHubApp, installationId: nu
   return { token, expiresAt: Date.parse(expires_at) };
 }
 
-/** Returns the addresses of the repositories the user has chosen for the app. */
-export async function listAppRepositories(app: GitHubApp) {
+/** Returns the addresses the app reaches: the chosen repositories, and the organization if it is one. */
+export async function listAppAddresses(app: GitHubApp) {
   const installation = await readInstallation(app);
   if (!installation) return [];
   const { token } = await createInstallationToken(app, installation.id);
@@ -114,5 +114,8 @@ export async function listAppRepositories(app: GitHubApp) {
     (body) =>
       z.object({ repositories: z.array(z.object({ html_url: z.url() })) }).parse(body).repositories,
   );
-  return repositories.map((item) => item.html_url);
+  return [
+    ...(app.isOrganization ? [`https://github.com/${app.owner}`] : []),
+    ...repositories.map((item) => item.html_url),
+  ];
 }

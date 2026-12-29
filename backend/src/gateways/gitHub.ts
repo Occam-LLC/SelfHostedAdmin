@@ -2,7 +2,7 @@ import { z } from "zod";
 import { readGitHubApps } from "../repositories/gitHubApps";
 import { readGitHubConnection } from "../repositories/gitHubToken";
 import { callApi, GitHubError, NotConnectedError, readPages } from "./gitHubApi";
-import { createInstallationToken, findInstallation, listAppRepositories } from "./gitHubApp";
+import { createInstallationToken, findInstallation, listAppAddresses } from "./gitHubApp";
 
 /** Turns the address a runner is registered to into its API path, or undefined when it has none. */
 export function toApiPath(gitHubUrl: string) {
@@ -71,29 +71,56 @@ export async function getLogin(token: string) {
   return z.object({ login: z.string() }).parse(await callApi("/user", { token })).login;
 }
 
-async function listTokenRepositories(token: string) {
-  const repositories = await readPages(
-    "/user/repos?sort=pushed",
-    (path) => callApi(path, { token }),
-    (body) =>
-      z
-        .array(
-          z.object({
-            html_url: z.url(),
-            permissions: z.object({ admin: z.boolean() }).optional(),
-          }),
-        )
-        .parse(body),
-  );
-  return repositories.filter((item) => item.permissions?.admin).map((item) => item.html_url);
+/** Returns the addresses of the organizations the token's user owns, as far as the token may know. */
+async function listOwnedOrganizations(token: string) {
+  try {
+    const memberships = await readPages(
+      "/user/memberships/orgs?state=active",
+      (path) => callApi(path, { token }),
+      (body) =>
+        z
+          .array(z.object({ role: z.string(), organization: z.object({ login: z.string() }) }))
+          .parse(body),
+    );
+    return memberships
+      .filter((item) => item.role === "admin")
+      .map((item) => `https://github.com/${item.organization.login}`);
+  } catch (error) {
+    // many tokens may not read this, and the repositories are worth showing without it
+    if (error instanceof GitHubError) return [];
+    throw error;
+  }
 }
 
-/** Returns the addresses of the repositories that runners can be added to. */
-export async function listAdministeredRepositories() {
+async function listTokenAddresses(token: string) {
+  const [organizations, repositories] = await Promise.all([
+    listOwnedOrganizations(token),
+    readPages(
+      "/user/repos?sort=pushed",
+      (path) => callApi(path, { token }),
+      (body) =>
+        z
+          .array(
+            z.object({
+              html_url: z.url(),
+              permissions: z.object({ admin: z.boolean() }).optional(),
+            }),
+          )
+          .parse(body),
+    ),
+  ]);
+  return [
+    ...organizations,
+    ...repositories.filter((item) => item.permissions?.admin).map((item) => item.html_url),
+  ];
+}
+
+/** Returns the addresses of the repositories and organizations that runners can be added to. */
+export async function listAddresses() {
   const saved = await readGitHubConnection();
   const lists = await Promise.allSettled([
-    ...(await readGitHubApps()).map(listAppRepositories),
-    ...(saved ? [listTokenRepositories(saved.token)] : []),
+    ...(await readGitHubApps()).map(listAppAddresses),
+    ...(saved ? [listTokenAddresses(saved.token)] : []),
   ]);
   const found = lists.flatMap((list) => (list.status === "fulfilled" ? [list.value] : []));
   const failed = lists.find((list) => list.status === "rejected");

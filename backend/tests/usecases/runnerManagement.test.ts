@@ -104,8 +104,10 @@ describe("managing runners", { timeout: 30_000 }, () => {
 
     const accepted = await call("PUT", "/api/github", { token: "good" });
     expect(await accepted.json()).toEqual({ apps: [], login: "octocat", targets: [] });
-    const repositories = await call("GET", "/api/github/repositories");
-    expect(await repositories.json()).toEqual({ repositories: ["https://github.com/owner/repo"] });
+    const addresses = await call("GET", "/api/github/addresses");
+    expect(await addresses.json()).toEqual({
+      addresses: ["https://github.com/owner", "https://github.com/owner/repo"],
+    });
   });
 
   it("refuses requests that other websites send", async () => {

@@ -1,9 +1,5 @@
 import { createRoute, RouteHandler } from "@hono/zod-openapi";
-import {
-  createRegistrationToken,
-  getLogin,
-  listAdministeredRepositories,
-} from "../gateways/gitHub";
+import { createRegistrationToken, getLogin, listAddresses } from "../gateways/gitHub";
 import { getInstallUrl, getSettingsUrl, readInstallation } from "../gateways/gitHubApp";
 import { jsonBody, jsonResponse, problem } from "../lib/problem";
 import { GitHubApp, readGitHubApps } from "../repositories/gitHubApps";
@@ -17,7 +13,7 @@ import { readRunnerConfig } from "../repositories/runnerFiles";
 import {
   GitHubConnectRequestSchema,
   GitHubStatusSchema,
-  RepositoryListSchema,
+  AddressListSchema,
 } from "../schemas/settings";
 import { describeError } from "../services/operations/describeError";
 
@@ -105,21 +101,21 @@ export const disconnectGitHubHandler: RouteHandler<typeof disconnectGitHubRoute>
   return c.body(null, 204);
 };
 
-export const listRepositoriesRoute = createRoute({
+export const listAddressesRoute = createRoute({
   method: "get",
-  path: "/repositories",
-  operationId: "listRepositories",
+  path: "/addresses",
+  operationId: "listAddresses",
   tags: ["Settings"],
-  summary: "List the repositories that runners can be added to",
+  summary: "List the repositories and organizations that runners can be added to",
   responses: {
-    200: jsonResponse("Addresses", RepositoryListSchema),
+    200: jsonResponse("Addresses", AddressListSchema),
     400: problem("GitHub could not be asked"),
   },
 });
 
-export const listRepositoriesHandler: RouteHandler<typeof listRepositoriesRoute> = async (c) => {
+export const listAddressesHandler: RouteHandler<typeof listAddressesRoute> = async (c) => {
   try {
-    return c.json({ repositories: await listAdministeredRepositories() }, 200);
+    return c.json({ addresses: await listAddresses() }, 200);
   } catch (error) {
     return c.json({ error: describeError(error) }, 400);
   }

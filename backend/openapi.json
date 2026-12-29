@@ -677,10 +677,10 @@
           "token"
         ]
       },
-      "RepositoryList": {
+      "AddressList": {
         "type": "object",
         "properties": {
-          "repositories": {
+          "addresses": {
             "type": "array",
             "items": {
               "type": "string",
@@ -689,7 +689,7 @@
           }
         },
         "required": [
-          "repositories"
+          "addresses"
         ]
       },
       "GitHubAppForm": {
@@ -1332,20 +1332,20 @@
         }
       }
     },
-    "/api/github/repositories": {
+    "/api/github/addresses": {
       "get": {
-        "operationId": "listRepositories",
+        "operationId": "listAddresses",
         "tags": [
           "Settings"
         ],
-        "summary": "List the repositories that runners can be added to",
+        "summary": "List the repositories and organizations that runners can be added to",
         "responses": {
           "200": {
             "description": "Addresses",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RepositoryList"
+                  "$ref": "#/components/schemas/AddressList"
                 }
               }
             }

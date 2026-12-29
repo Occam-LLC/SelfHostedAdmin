@@ -104,7 +104,8 @@ export const en = {
   newRunner: {
     heading: "Add a runner",
     add: "Add",
-    targetNote: "A repository (owner/repository) or an organization",
+    targetNote: "Choose a repository or an organization, or type its name (owner/repository)",
+    targetMissing: "Not in the list? Add the repository in the settings",
     labels: "Additional labels (optional)",
     labelsNote: "Separate them with commas. The OS and architecture are added by themselves.",
     notConnected: "Connect GitHub to add and remove runners.",
