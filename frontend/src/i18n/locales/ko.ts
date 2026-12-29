@@ -102,6 +102,15 @@ export const ko: Dictionary = {
     confirm: (runner) => `${runner}을(를) 삭제할까요? 지난 작업은 30일 동안 남습니다.`,
     last: "이 등록 대상의 마지막 러너이므로 해당 작업은 더 이상 이 컴퓨터에서 실행되지 않습니다.",
   },
+  parallelism: {
+    heading: "병렬 수",
+    decrease: "줄이기",
+    increase: "늘리기",
+    stopped: (count) => `그중 ${count}대 중지됨`,
+    note: (labels) =>
+      `러너 한 대는 한 번에 작업 하나만 실행합니다. 등록 대상과 레이블(${labels})이 같은 러너의 수입니다.`,
+    notConnected: "변경하려면 GitHub에 연결하세요",
+  },
   newRunner: {
     heading: "러너 추가",
     add: "추가",
@@ -109,6 +118,7 @@ export const ko: Dictionary = {
     targetMissing: "목록에 없으면 설정에서 저장소를 추가하세요",
     labels: "추가 레이블(선택)",
     labelsNote: "쉼표로 구분합니다. OS와 아키텍처 레이블은 자동으로 붙습니다.",
+    parallelismNote: "이 수만큼 러너를 추가합니다. 러너 한 대는 한 번에 작업 하나만 실행합니다.",
     notConnected: "GitHub에 연결하면 러너를 추가하고 삭제할 수 있습니다.",
   },
   gitHub: {

@@ -215,6 +215,18 @@
               "type": "string"
             }
           },
+          "runnerGroupId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "peerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "runnerName": {
             "type": [
               "string",
@@ -234,6 +246,8 @@
           "gitHubUrl",
           "runnerId",
           "customLabels",
+          "runnerGroupId",
+          "peerId",
           "runnerName",
           "phase",
           "error"
@@ -306,7 +320,7 @@
           "error"
         ]
       },
-      "AddRunnerRequest": {
+      "AddRunnersRequest": {
         "type": "object",
         "properties": {
           "gitHubUrl": {
@@ -319,11 +333,49 @@
               "pattern": "^[^,\\s]{1,256}$"
             },
             "maxItems": 50
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
           }
         },
         "required": [
           "gitHubUrl",
-          "customLabels"
+          "customLabels",
+          "count"
+        ]
+      },
+      "RunnerGroup": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "parallelism": {
+            "type": "integer"
+          },
+          "runnerIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "additionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "labels",
+          "parallelism",
+          "runnerIds",
+          "additionIds"
         ]
       },
       "RunnerActionRequest": {
@@ -914,21 +966,114 @@
         }
       },
       "post": {
-        "operationId": "addRunner",
+        "operationId": "addRunners",
         "tags": [
           "Runner management"
         ],
-        "summary": "Install one more runner on this machine",
+        "summary": "Install runners on this machine",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddRunnerRequest"
+                "$ref": "#/components/schemas/AddRunnersRequest"
               }
             }
           }
         },
+        "responses": {
+          "202": {
+            "description": "The changes go on in the background",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Operation"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No connection to GitHub",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runners/{runnerId}/group": {
+      "get": {
+        "operationId": "getRunnerGroup",
+        "tags": [
+          "Runner management"
+        ],
+        "summary": "Get the runners that take the same jobs as this one",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "runnerId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "GitHub could not be asked, or does not know the runner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such runner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addToRunnerGroup",
+        "tags": [
+          "Runner management"
+        ],
+        "summary": "Install one more runner that takes the same jobs as this one",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "runnerId",
+            "in": "path"
+          }
+        ],
         "responses": {
           "202": {
             "description": "The change goes on in the background",
@@ -941,7 +1086,17 @@
             }
           },
           "400": {
-            "description": "No connection to GitHub",
+            "description": "GitHub could not be asked, or does not know the runner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such runner",
             "content": {
               "application/json": {
                 "schema": {

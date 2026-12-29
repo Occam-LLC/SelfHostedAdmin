@@ -11,16 +11,17 @@ const filename = `actions-runner-${os}-${architecture}-1.0.0.tar.gz`;
 
 // registers with the fake GitHub, and leaves the same files as the real one
 const configScript = `#!/bin/bash
-labels=""
+labels=""; group=""
 while [ $# -gt 0 ]; do
   case $1 in
     --url) url=$2; shift ;;
     --name) name=$2; shift ;;
     --labels) labels=$2; shift ;;
+    --runnergroup) group=$2; shift ;;
   esac
   shift
 done
-id=$(curl -sf --noproxy '*' "$(cat api)/register?token=$ACTIONS_RUNNER_INPUT_TOKEN&url=$url&name=$name&labels=$labels") || { echo "registration refused"; exit 1; }
+id=$(curl -sf --noproxy '*' "$(cat api)/register?token=$ACTIONS_RUNNER_INPUT_TOKEN&url=$url&name=$name&labels=$labels&group=$group") || { echo "registration refused"; exit 1; }
 echo "{\\"agentId\\": $id, \\"agentName\\": \\"$name\\", \\"gitHubUrl\\": \\"$url\\"}" > .runner
 echo "$PATH" > .path
 `;
@@ -47,12 +48,13 @@ esac
 `;
 
 type FakeRunner = {
-  /** `owner/repository` */
+  /** `owner/repository` or `organization` */
   target: string;
   id: number;
   name: string;
   status: string;
   busy: boolean;
+  runner_group_id: number;
   labels: { name: string; type: string }[];
 };
 
@@ -103,13 +105,14 @@ export async function startFakeGitHub(root: string, targets = ["owner/repo"]) {
   };
   const owner = targets[0]?.split("/")[0] ?? "";
   let nextId = 1;
-  const register = (target: string, name: string, labels: string[]) => {
+  const register = (target: string, name: string, labels: string[], group = 1) => {
     const runner: FakeRunner = {
       target,
       id: nextId++,
       name,
       status: state.online ? "online" : "offline",
       busy: false,
+      runner_group_id: group,
       labels: [
         ...["self-hosted", "macOS", "ARM64"].map((label) => ({ name: label, type: "read-only" })),
         ...labels.map((label) => ({ name: label, type: "custom" })),
@@ -133,8 +136,9 @@ export async function startFakeGitHub(root: string, targets = ["owner/repo"]) {
     if (url.pathname === "/register") {
       if (url.searchParams.get("token") !== "registration") return send(404);
       const target = (url.searchParams.get("url") ?? "").replace("https://github.com/", "");
+      const group = url.searchParams.get("group") === "builders" ? 5 : 1;
       const labels = url.searchParams.get("labels")?.split(",").filter(Boolean) ?? [];
-      return send(200, register(target, url.searchParams.get("name") ?? "", labels).id);
+      return send(200, register(target, url.searchParams.get("name") ?? "", labels, group).id);
     }
     if (url.pathname === `/users/${owner}`) {
       return send(200, { login: owner, type: "Organization" });
@@ -196,9 +200,13 @@ export async function startFakeGitHub(root: string, targets = ["owner/repo"]) {
       ]);
     }
     if (state.failure) return send(state.failure, { message: "Failure" });
-    const target = targets.find((item) => url.pathname.startsWith(`/repos/${item}/`));
+    const pathOf = (item: string) => `/${item.includes("/") ? "repos" : "orgs"}/${item}`;
+    const target = targets.find((item) => url.pathname.startsWith(`${pathOf(item)}/`));
     if (!target) return send(404, { message: "Not Found" });
-    const base = `/repos/${target}/actions/runners`;
+    const base = `${pathOf(target)}/actions/runners`;
+    if (url.pathname === `${pathOf(target)}/actions/runner-groups/5`) {
+      return send(200, { name: "builders" });
+    }
     if (url.pathname === base) {
       return send(200, { runners: state.runners.filter((item) => item.target === target) });
     }

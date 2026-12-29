@@ -19,7 +19,7 @@ A web dashboard that runs the GitHub self-hosted runners on your own Mac: add an
 - **Jobs** — every job of the last 30 days, 25 to a page, filtered by period, result, runner and kind of job
 - **Job** — the steps with result and duration, the caches it hit or missed, and its own **log**, live while the job runs and kept for 30 days
 - **Insights** — success rate, median and longest duration and total time per kind of job, and when the runners are busy
-- **Runners** — add and remove runners, start, stop and restart them; state, version, and what each one keeps on disk
+- **Runners** — add and remove runners, set how many jobs run in parallel, start, stop and restart them; state, version, and what each one keeps on disk
 - **Machine** — CPU load, memory, disk, and how much of it each runner takes
 - **Settings** — choose the language, connect GitHub, update and restart SelfHostedAdmin
 - English, 日本語, 简体中文 and 한국어
@@ -58,8 +58,8 @@ curl -fsSL https://raw.githubusercontent.com/Occam-LLC/SelfHostedAdmin/main/inst
 ```
 
 1. Open http://localhost:43110/settings and connect GitHub. The button there opens GitHub with a GitHub App already filled in: create it, choose the repositories, done. Nothing to copy, and nothing that expires. A personal access token works too.
-2. On **Runners**, choose **Add a runner**, enter the repository or organization. Repeat it to run several jobs at once: each runner takes one job at a time.
-3. Delete a runner on its own screen at any time. A runner that has a job finishes it first.
+2. On **Runners**, choose **Add a runner**, enter the repository or organization and how many jobs should run in parallel.
+3. Change that number, or delete a runner, on the screen of the runner at any time. A runner that has a job finishes it first.
 
 Updates are installed from **Settings** too; runners and their jobs go on meanwhile.
 

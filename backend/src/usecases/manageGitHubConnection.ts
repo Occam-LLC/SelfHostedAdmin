@@ -16,6 +16,7 @@ import {
   AddressListSchema,
 } from "../schemas/settings";
 import { describeError } from "../services/operations/describeError";
+import { forgetRegistered } from "../services/runners/readRegistered";
 
 async function readAppStatus(app: GitHubApp) {
   const { id, owner } = app;
@@ -81,6 +82,7 @@ export const connectGitHubHandler: RouteHandler<typeof connectGitHubRoute> = asy
   const { token } = c.req.valid("json");
   try {
     await saveGitHubConnection({ token, login: await getLogin(token) });
+    forgetRegistered();
   } catch (error) {
     return c.json({ error: describeError(error) }, 400);
   }
@@ -98,6 +100,7 @@ export const disconnectGitHubRoute = createRoute({
 
 export const disconnectGitHubHandler: RouteHandler<typeof disconnectGitHubRoute> = async (c) => {
   await removeGitHubConnection();
+  forgetRegistered();
   return c.body(null, 204);
 };
 

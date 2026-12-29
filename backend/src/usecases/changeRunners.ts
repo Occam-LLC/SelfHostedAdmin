@@ -11,34 +11,102 @@ import {
   OperationSchema,
 } from "../schemas/operation";
 import { RunnerIdParamSchema } from "../schemas/runner";
-import { AddRunnerRequestSchema, RunnerActionRequestSchema } from "../schemas/runnerManagement";
+import {
+  AddRunnersRequestSchema,
+  RunnerActionRequestSchema,
+  RunnerGroupSchema,
+} from "../schemas/runnerManagement";
+import { describeError } from "../services/operations/describeError";
 import {
   cancelOperation,
   ConflictError,
+  listOperations,
   retryOperation,
   startOperation,
 } from "../services/operations/runOperations";
+import { findRunnerGroup } from "../services/runners/findRunnerGroup";
 
 const accepted = jsonResponse("The change goes on in the background", OperationSchema);
+const allAccepted = jsonResponse("The changes go on in the background", z.array(OperationSchema));
 const done = { description: "Done" };
 const failure = (code: OperationErrorCode, detail: string) => ({ error: { code, detail } });
 const notFound = failure(OperationErrorCode.NotFound, "Not found");
 
-export const addRunnerRoute = createRoute({
+export const addRunnersRoute = createRoute({
   method: "post",
   path: "/",
-  operationId: "addRunner",
+  operationId: "addRunners",
   tags: ["Runner management"],
-  summary: "Install one more runner on this machine",
-  request: { body: jsonBody(AddRunnerRequestSchema) },
-  responses: { 202: accepted, 400: problem("No connection to GitHub") },
+  summary: "Install runners on this machine",
+  request: { body: jsonBody(AddRunnersRequestSchema) },
+  responses: { 202: allAccepted, 400: problem("No connection to GitHub") },
 });
 
-export const addRunnerHandler: RouteHandler<typeof addRunnerRoute> = async (c) => {
+export const addRunnersHandler: RouteHandler<typeof addRunnersRoute> = async (c) => {
   if (!(await isGitHubConnected())) {
     return c.json(failure(OperationErrorCode.NotConnected, "GitHub is not connected"), 400);
   }
-  return c.json(await startOperation({ kind: OperationKind.Add, ...c.req.valid("json") }), 202);
+  const { count, ...input } = c.req.valid("json");
+  const operations = [];
+  for (let index = 0; index < count; index++) {
+    operations.push(await startOperation({ kind: OperationKind.Add, ...input }));
+  }
+  return c.json(operations, 202);
+};
+
+const findDirectory = async (runnerId: string) =>
+  (await listManagedRunners()).find((item) => basename(item) === runnerId);
+
+export const getRunnerGroupRoute = createRoute({
+  method: "get",
+  path: "/{runnerId}/group",
+  operationId: "getRunnerGroup",
+  tags: ["Runner management"],
+  summary: "Get the runners that take the same jobs as this one",
+  request: { params: RunnerIdParamSchema },
+  responses: {
+    200: jsonResponse("Group", RunnerGroupSchema),
+    400: problem("GitHub could not be asked, or does not know the runner"),
+    404: problem("No such runner"),
+  },
+});
+
+export const getRunnerGroupHandler: RouteHandler<typeof getRunnerGroupRoute> = async (c) => {
+  const directory = await findDirectory(c.req.valid("param").runnerId);
+  if (!directory) return c.json(notFound, 404);
+  try {
+    const { traits: _, ...group } = await findRunnerGroup(directory, listOperations());
+    return c.json(group, 200);
+  } catch (error) {
+    return c.json({ error: describeError(error) }, 400);
+  }
+};
+
+export const addToRunnerGroupRoute = createRoute({
+  method: "post",
+  path: "/{runnerId}/group",
+  operationId: "addToRunnerGroup",
+  tags: ["Runner management"],
+  summary: "Install one more runner that takes the same jobs as this one",
+  request: { params: RunnerIdParamSchema },
+  responses: {
+    202: accepted,
+    400: problem("GitHub could not be asked, or does not know the runner"),
+    404: problem("No such runner"),
+  },
+});
+
+export const addToRunnerGroupHandler: RouteHandler<typeof addToRunnerGroupRoute> = async (c) => {
+  const { runnerId } = c.req.valid("param");
+  const directory = await findDirectory(runnerId);
+  if (!directory) return c.json(notFound, 404);
+  try {
+    const { traits } = await findRunnerGroup(directory, []);
+    const input = { kind: OperationKind.Add, ...traits, peerId: runnerId };
+    return c.json(await startOperation(input), 202);
+  } catch (error) {
+    return c.json({ error: describeError(error) }, 400);
+  }
 };
 
 export const changeRunnerRoute = createRoute({
@@ -58,7 +126,7 @@ export const changeRunnerRoute = createRoute({
 
 export const changeRunnerHandler: RouteHandler<typeof changeRunnerRoute> = async (c) => {
   const { runnerId } = c.req.valid("param");
-  const directory = (await listManagedRunners()).find((item) => basename(item) === runnerId);
+  const directory = await findDirectory(runnerId);
   if (!directory) return c.json(notFound, 404);
   const { gitHubUrl, agentName } = await readRunnerConfig(directory);
   try {
@@ -77,7 +145,7 @@ export const importRunnersRoute = createRoute({
   tags: ["Runner management"],
   summary: "Take over the runners that were set up by hand",
   responses: {
-    202: jsonResponse("The changes go on in the background", z.array(OperationSchema)),
+    202: allAccepted,
     409: problem("The runners are being changed already"),
   },
 });

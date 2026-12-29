@@ -16,8 +16,20 @@ async function sha256(path: string) {
   return hash.digest("hex");
 }
 
+let downloading: Promise<unknown> = Promise.resolve();
+
 /** Downloads the current runner package unless it is already here, and returns its path. */
-export async function downloadRunner(gitHubUrl: string, signal: AbortSignal) {
+export function downloadRunner(gitHubUrl: string, signal: AbortSignal) {
+  // one at a time, so that runners added together share one download
+  const download = downloading.then(() => {
+    signal.throwIfAborted();
+    return fetchRunner(gitHubUrl, signal);
+  });
+  downloading = download.catch(() => {});
+  return download;
+}
+
+async function fetchRunner(gitHubUrl: string, signal: AbortSignal) {
   const found = await findRunnerPackage(
     gitHubUrl,
     platform() === "darwin" ? "osx" : "linux",
@@ -82,6 +94,8 @@ export async function configureRunner(
     token: string;
     name: string;
     labels: string[];
+    /** Null for the default one. */
+    runnerGroup: string | null;
     peer: string | undefined;
   },
 ) {
@@ -102,6 +116,7 @@ export async function configureRunner(
       "--name",
       options.name,
       ...(options.labels.length > 0 ? ["--labels", options.labels.join(",")] : []),
+      ...(options.runnerGroup ? ["--runnergroup", options.runnerGroup] : []),
     ],
     {
       cwd: directory,

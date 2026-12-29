@@ -6,7 +6,7 @@ import { Grid } from "@components/atoms/Grid";
 import { Row } from "@components/atoms/Row";
 import { Text } from "@components/atoms/Text";
 import { HistoryGap, JobTable, RunningJobs } from "@components/organisms/job";
-import { RunnerActions } from "@components/organisms/management";
+import { Parallelism, RunnerActions } from "@components/organisms/management";
 import { StorageBreakdown } from "@components/organisms/runner";
 import { runnerStatuses } from "@configs/runnerStatuses";
 import { JobResult, RunnerStatus } from "@generated/api";
@@ -69,6 +69,7 @@ export function RunnerDetail({ runnerId }: RunnerDetailProps) {
                 <RunnerActions key={runner.id} runner={runner} />
               </Col>
             </Card>
+            <Parallelism key={runner.id} runner={runner} runners={runners} />
             {runner.status === RunnerStatus.BUSY && (
               <RunningJobs runners={[runner]} jobs={jobs} now={now} />
             )}

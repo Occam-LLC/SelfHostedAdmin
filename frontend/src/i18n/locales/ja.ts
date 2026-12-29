@@ -102,6 +102,15 @@ export const ja: Dictionary = {
     confirm: (runner) => `${runner} を削除しますか? 過去のジョブは30日間残ります。`,
     last: "この登録先の最後の1台なので、対象のジョブはこのマシンで動かなくなります。",
   },
+  parallelism: {
+    heading: "並列数",
+    decrease: "減らす",
+    increase: "増やす",
+    stopped: (count) => `うち停止中 ${count}台`,
+    note: (labels) =>
+      `1台の runner が同時に実行できるジョブは1つです。登録先とラベル(${labels})が同じ runner の台数です。`,
+    notConnected: "変えるには GitHub とつないでください",
+  },
   newRunner: {
     heading: "runner を追加",
     add: "追加",
@@ -109,6 +118,7 @@ export const ja: Dictionary = {
     targetMissing: "一覧にないときは、設定で対象のリポジトリを追加してください",
     labels: "追加のラベル(任意)",
     labelsNote: "カンマで区切ります。OS とアーキテクチャのラベルは自動で付きます。",
+    parallelismNote: "この台数の runner を追加します。1台が同時に実行できるジョブは1つです。",
     notConnected: "GitHub とつなぐと、runner を追加、削除できます。",
   },
   gitHub: {

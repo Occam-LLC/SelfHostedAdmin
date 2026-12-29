@@ -4,6 +4,7 @@ import { Button } from "@components/atoms/Button";
 import { Card } from "@components/atoms/Card";
 import { Col } from "@components/atoms/Col";
 import { Row } from "@components/atoms/Row";
+import { Stepper } from "@components/atoms/Stepper";
 import { Text } from "@components/atoms/Text";
 import { TextField } from "@components/atoms/TextField";
 import { useListAddresses } from "@generated/api";
@@ -11,12 +12,16 @@ import { useI18n } from "@i18n";
 import { ProblemText } from "../ProblemText";
 import { useManagement } from "../hooks/useManagement";
 
-/** Adds one runner for a repository or an organization. */
+// what the API accepts at once
+const MAX_COUNT = 10;
+
+/** Adds runners for a repository or an organization. */
 export function NewRunnerForm() {
   const { t } = useI18n();
   const [, navigate] = useLocation();
   const [address, setAddress] = useState("");
   const [labels, setLabels] = useState("");
+  const [count, setCount] = useState(1);
   const { management, failed, add } = useManagement();
   const isConnected = Boolean(management?.isConnected);
   const addresses = useListAddresses({ query: { enabled: isConnected, retry: false } });
@@ -41,7 +46,7 @@ export function NewRunnerForm() {
     .replace(/\/$/, "");
   const customLabels = [...new Set(labels.split(/[\s,、]+/).filter(Boolean))];
   const isValid = /^[\w.-]+(\/[\w.-]+)?$/.test(path);
-  const data = { gitHubUrl: `https://github.com/${path}`, customLabels };
+  const data = { gitHubUrl: `https://github.com/${path}`, customLabels, count };
   return (
     <Card>
       <form
@@ -74,6 +79,20 @@ export function NewRunnerForm() {
             value={labels}
             onChange={setLabels}
           />
+          <Col gap="xs">
+            <Text size="sm" color="muted">
+              {t.parallelism.heading}
+            </Text>
+            <Stepper
+              value={count}
+              labels={t.parallelism}
+              onDecrease={count > 1 && (() => setCount(count - 1))}
+              onIncrease={count < MAX_COUNT && (() => setCount(count + 1))}
+            />
+            <Text size="sm" color="muted">
+              {t.newRunner.parallelismNote}
+            </Text>
+          </Col>
           <ProblemText error={add.error} />
           <Row justify="start">
             <Button type="submit" kind="primary" disabled={!isValid || add.isPending}>
