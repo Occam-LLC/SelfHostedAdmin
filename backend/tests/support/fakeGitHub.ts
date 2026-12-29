@@ -11,17 +11,16 @@ const filename = `actions-runner-${os}-${architecture}-1.0.0.tar.gz`;
 
 // registers with the fake GitHub, and leaves the same files as the real one
 const configScript = `#!/bin/bash
-labels=""; group=""
+labels=""
 while [ $# -gt 0 ]; do
   case $1 in
     --url) url=$2; shift ;;
     --name) name=$2; shift ;;
     --labels) labels=$2; shift ;;
-    --runnergroup) group=$2; shift ;;
   esac
   shift
 done
-id=$(curl -sf --noproxy '*' "$(cat api)/register?token=$ACTIONS_RUNNER_INPUT_TOKEN&url=$url&name=$name&labels=$labels&group=$group") || { echo "registration refused"; exit 1; }
+id=$(curl -sf --noproxy '*' "$(cat api)/register?token=$ACTIONS_RUNNER_INPUT_TOKEN&url=$url&name=$name&labels=$labels") || { echo "registration refused"; exit 1; }
 echo "{\\"agentId\\": $id, \\"agentName\\": \\"$name\\", \\"gitHubUrl\\": \\"$url\\"}" > .runner
 echo "$PATH" > .path
 `;
@@ -54,7 +53,6 @@ type FakeRunner = {
   name: string;
   status: string;
   busy: boolean;
-  runner_group_id: number;
   labels: { name: string; type: string }[];
 };
 
@@ -89,7 +87,6 @@ export async function startFakeGitHub(root: string, targets = ["owner/repo"]) {
       name,
       status: state.online ? "online" : "offline",
       busy: false,
-      runner_group_id: 1,
       labels: [
         ...["self-hosted", "macOS", "ARM64"].map((label) => ({ name: label, type: "read-only" })),
         ...labels.map((label) => ({ name: label, type: "custom" })),

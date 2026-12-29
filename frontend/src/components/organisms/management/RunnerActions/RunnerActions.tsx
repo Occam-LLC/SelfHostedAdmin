@@ -4,7 +4,7 @@ import { Button } from "@components/atoms/Button";
 import { Col } from "@components/atoms/Col";
 import { Row } from "@components/atoms/Row";
 import { Text } from "@components/atoms/Text";
-import { Runner, RunnerAction, RunnerStatus } from "@generated/api";
+import { Runner, RunnerAction, RunnerStatus, useListRunners } from "@generated/api";
 import { useI18n } from "@i18n";
 import { isOccupied } from "@utils/operations";
 import { OperationLine } from "../OperationLine";
@@ -17,13 +17,14 @@ export function RunnerActions({ runner }: { runner: Runner }) {
   const [, navigate] = useLocation();
   const [isDeleting, setDeleting] = useState(false);
   const { management, change } = useManagement();
+  const runners = useListRunners().data?.data.runners;
   if (!management) return null;
-  const { operations, groups, isConnected } = management;
+  const { operations, isConnected } = management;
   const own = operations.filter(({ runnerId }) => runnerId === runner.id);
   const isLocked = isOccupied(operations, runner) || change.isPending;
   const couldNotDelete = own.some(({ kind, error }) => kind === "DELETE" && error);
-  const isLast = groups.some(
-    ({ runnerIds }) => runnerIds.length === 1 && runnerIds[0] === runner.id,
+  const isLast = runners?.every(
+    ({ id, gitHubUrl }) => id === runner.id || gitHubUrl !== runner.gitHubUrl,
   );
   const run = (kind: RunnerAction, onSuccess?: () => void) =>
     change.mutate({ runnerId: runner.id, data: { kind } }, { onSuccess });

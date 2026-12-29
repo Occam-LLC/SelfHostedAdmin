@@ -45,25 +45,12 @@ export const ko: Dictionary = {
     version: "버전",
     target: "등록 대상",
     directory: "디렉터리",
-    each: "러너별 상태",
     recentJobs: "최근 작업",
     allJobs: "모두 보기",
   },
-  parallelism: {
-    heading: "병렬 수",
-    labels: "레이블",
-    notConnected: "GitHub에 연결하면 러너를 추가하고 삭제할 수 있습니다.",
-    unregistered: "GitHub에 등록되어 있지 않습니다",
-    decrease: "줄이기",
-    increase: "늘리기",
-    stopped: (count, stopped) => `${count} (중지 ${stopped})`,
-    apply: (count) => `${count}(으)로 변경`,
-    removes: (names) => `${names}을(를) 삭제합니다. 실행 중인 작업은 끝날 때까지 기다립니다.`,
-    needs: (free, largest) => `디스크 여유 공간은 ${free}, 여기서 가장 큰 러너는 ${largest}입니다.`,
-  },
   operation: {
     heading: "변경 중",
-    scale: (target, count) => `${target}의 병렬 수를 ${count}(으)로 변경`,
+    add: (target) => `${target} 러너 추가`,
     kind: {
       DELETE: (runner) => `${runner} 삭제`,
       FORGET: (runner) => `이 머신에서만 ${runner} 삭제`,
@@ -113,7 +100,7 @@ export const ko: Dictionary = {
     forgetNote:
       "GitHub에서 러너를 삭제하지 못했습니다. 저장소가 이미 없다면 이 머신에서만 삭제할 수 있습니다. GitHub에 등록이 남아 있으면 오프라인으로 표시됩니다.",
     confirm: (runner) => `${runner}을(를) 삭제할까요? 지난 작업은 30일 동안 남습니다.`,
-    last: "이 그룹의 마지막 러너이므로 해당 작업은 더 이상 이 컴퓨터에서 실행되지 않습니다.",
+    last: "이 등록 대상의 마지막 러너이므로 해당 작업은 더 이상 이 컴퓨터에서 실행되지 않습니다.",
   },
   newRunner: {
     heading: "러너 추가",
@@ -121,8 +108,7 @@ export const ko: Dictionary = {
     targetNote: "저장소(owner/repository) 또는 조직 이름",
     labels: "추가 레이블(선택)",
     labelsNote: "쉼표로 구분합니다. OS와 아키텍처 레이블은 자동으로 붙습니다.",
-    parallelismNote: (max) => `1~${max}`,
-    exists: "같은 러너가 이미 있습니다. 병렬 수는 목록에서 변경하세요.",
+    notConnected: "GitHub에 연결하면 러너를 추가하고 삭제할 수 있습니다.",
   },
   gitHub: {
     heading: "GitHub",

@@ -45,25 +45,12 @@ export const zhCN: Dictionary = {
     version: "版本",
     target: "注册目标",
     directory: "目录",
-    each: "每个 Runner 的状态",
     recentJobs: "最近的作业",
     allJobs: "查看全部",
   },
-  parallelism: {
-    heading: "并行数",
-    labels: "标签",
-    notConnected: "连接 GitHub 后即可添加和删除 Runner。",
-    unregistered: "未在 GitHub 上注册",
-    decrease: "减少",
-    increase: "增加",
-    stopped: (count, stopped) => `${count}(已停止 ${stopped})`,
-    apply: (count) => `改为 ${count}`,
-    removes: (names) => `将删除 ${names}。正在运行的作业会先完成。`,
-    needs: (free, largest) => `磁盘可用 ${free}。这里最大的 Runner 占用 ${largest}。`,
-  },
   operation: {
     heading: "正在变更",
-    scale: (target, count) => `将 ${target} 的并行数改为 ${count}`,
+    add: (target) => `为 ${target} 添加 Runner`,
     kind: {
       DELETE: (runner) => `删除 ${runner}`,
       FORGET: (runner) => `仅从本机删除 ${runner}`,
@@ -113,7 +100,7 @@ export const zhCN: Dictionary = {
     forgetNote:
       "GitHub 未能删除该 Runner。如果仓库已不存在，可以仅从本机删除。若 GitHub 上仍有注册，会显示为离线。",
     confirm: (runner) => `删除 ${runner}?过去的作业会保留 30 天。`,
-    last: "这是该组的最后一个 Runner,相关作业将不再在这台机器上运行。",
+    last: "这是该注册目标的最后一个 Runner,相关作业将不再在这台机器上运行。",
   },
   newRunner: {
     heading: "添加 Runner",
@@ -121,8 +108,7 @@ export const zhCN: Dictionary = {
     targetNote: "仓库(owner/repository)或组织名称",
     labels: "附加标签(可选)",
     labelsNote: "用逗号分隔。操作系统和架构标签会自动添加。",
-    parallelismNote: (max) => `1~${max}`,
-    exists: "相同的 Runner 已存在。请在列表中更改并行数。",
+    notConnected: "连接 GitHub 后即可添加和删除 Runner。",
   },
   gitHub: {
     heading: "GitHub",

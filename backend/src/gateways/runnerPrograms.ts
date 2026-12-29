@@ -82,7 +82,6 @@ export async function configureRunner(
     token: string;
     name: string;
     labels: string[];
-    runnerGroup: string | null;
     peer: string | undefined;
   },
 ) {
@@ -103,7 +102,6 @@ export async function configureRunner(
       "--name",
       options.name,
       ...(options.labels.length > 0 ? ["--labels", options.labels.join(",")] : []),
-      ...(options.runnerGroup ? ["--runnergroup", options.runnerGroup] : []),
     ],
     {
       cwd: directory,

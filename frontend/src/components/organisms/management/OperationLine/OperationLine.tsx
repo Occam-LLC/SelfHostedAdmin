@@ -10,10 +10,8 @@ import { useManagement } from "../hooks/useManagement";
 /** What an operation does, to which runner or address. */
 export function describeOperation(operation: Operation, t: Dictionary) {
   const address = new URL(operation.gitHubUrl).pathname.slice(1);
-  // tells it from the other groups of the same address
-  const labels = operation.customLabels?.length ? ` (${operation.customLabels.join(", ")})` : "";
-  return operation.kind === "SCALE"
-    ? t.operation.scale(`${address}${labels}`, operation.target ?? 0)
+  return operation.kind === "ADD"
+    ? t.operation.add(address)
     : t.operation.kind[operation.kind](operation.runnerName ?? address);
 }
 
@@ -22,8 +20,7 @@ export function OperationLine({ operation }: { operation: Operation }) {
   const { t } = useI18n();
   const { retry, cancel } = useManagement();
   const { id: operationId, error, phase } = operation;
-  // what the group is being resized with, not the group itself
-  const subject = operation.kind === "SCALE" && operation.runnerName;
+  const subject = operation.kind === "ADD" && operation.runnerName;
   return (
     <Row wrap>
       <Col gap="xs">

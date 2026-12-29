@@ -1,4 +1,3 @@
-export { GroupTable } from "./GroupTable";
 export { ImportNotice } from "./ImportNotice";
 export { NewRunnerForm } from "./NewRunnerForm";
 export { OperationList } from "./OperationList";

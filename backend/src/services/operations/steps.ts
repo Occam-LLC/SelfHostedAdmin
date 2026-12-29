@@ -3,7 +3,6 @@ import { hostname } from "node:os";
 import {
   createRegistrationToken,
   deleteRegisteredRunner,
-  getRunnerGroupName,
   GitHubError,
   listRegisteredRunners,
   toApiPath,
@@ -39,7 +38,7 @@ import { readRunnerConfig } from "../../repositories/runnerFiles";
 import { Operation, OperationPhase } from "../../schemas/operation";
 import { RunnerStatus } from "../../schemas/runner";
 import { detectStatus } from "../runners/detectStatus";
-import { DiskFullError, forgetRegistered, TimeoutError } from "../runners/listRunnerGroups";
+import { DiskFullError, TimeoutError } from "./describeError";
 
 const POLL_MS = 3000;
 const CONNECT_TIMEOUT_MS = 2 * 60_000;
@@ -95,7 +94,6 @@ async function deleteLocally(directory: string) {
   await uninstallService(directory);
   await waitUntilStopped(directory);
   await deleteRunnerDirectory(directory);
-  forgetRegistered();
 }
 
 /**
@@ -120,8 +118,8 @@ export async function dismantleRunner(directory: string) {
   return true;
 }
 
-/** Installs one more runner next to `peers`, or cleans up and throws. */
-export async function addRunner(context: Context, peers: string[]) {
+/** Installs one more runner, or cleans up and throws. `peer` is one with the same address. */
+export async function addRunner(context: Context, peer: string | undefined) {
   const { operation, report, signal } = context;
   const { gitHubUrl } = operation;
   report(OperationPhase.Checking);
@@ -129,11 +127,6 @@ export async function addRunner(context: Context, peers: string[]) {
   if (1 - diskUsedBytes / diskTotalBytes < MIN_FREE_DISK) {
     throw new DiskFullError(`${Math.round((diskTotalBytes - diskUsedBytes) / 1e9)} GB free`);
   }
-  // GitHub's default group has the id 1 and needs no name
-  const runnerGroup =
-    operation.runnerGroupId && operation.runnerGroupId !== 1
-      ? await getRunnerGroupName(gitHubUrl, operation.runnerGroupId)
-      : null;
 
   report(OperationPhase.Downloading);
   const archive = await downloadRunner(gitHubUrl, signal);
@@ -143,7 +136,9 @@ export async function addRunner(context: Context, peers: string[]) {
   const suffix = `-${target.slice(0, 40)}-${number}`;
   const machine = hostname().split(".")[0] ?? "";
   const name = `${machine.slice(0, MAX_NAME_LENGTH - suffix.length)}${suffix}`;
-  const directory = await createRunnerDirectory(`${target}-${number}`);
+  // so that a restart after the installation does not add another one
+  operation.runnerId = `${target}-${number}`;
+  const directory = await createRunnerDirectory(operation.runnerId);
   try {
     report(OperationPhase.Registering, name);
     await extractRunner(archive, directory);
@@ -153,8 +148,7 @@ export async function addRunner(context: Context, peers: string[]) {
       token: await createRegistrationToken(gitHubUrl),
       name,
       labels: operation.customLabels ?? [],
-      runnerGroup,
-      peer: peers[0],
+      peer,
     });
     signal.throwIfAborted();
     report(OperationPhase.Starting);
@@ -186,11 +180,10 @@ export async function addRunner(context: Context, peers: string[]) {
     if (!isKept) throw error;
   }
   await showRunner(directory);
-  forgetRegistered();
 }
 
 /** Removes an idle runner. Returns false when it took a job in the meantime. */
-export async function removeRunner(context: Context, directory: string) {
+async function removeRunner(context: Context, directory: string) {
   const { gitHubUrl, agentId, agentName } = await readRunnerConfig(directory);
   context.report(OperationPhase.Removing, agentName);
   const registered = (await listRegisteredRunners(gitHubUrl)).find((item) => item.id === agentId);
@@ -275,5 +268,4 @@ export async function importRunner(context: Context, origin: string, directory: 
     if (wasRunning) await startService(origin).catch(() => {});
     throw error;
   }
-  forgetRegistered();
 }

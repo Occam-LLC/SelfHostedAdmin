@@ -7,8 +7,14 @@ import { Operation, OperationSchema } from "../schemas/operation";
 const file = () => join(env.DATA_DIR, "operations.json");
 let saving = Promise.resolve();
 
+/** Returns the saved operations, without the ones that cannot be read. */
 export async function loadOperations() {
-  return (await readJson(file(), z.array(OperationSchema))) ?? [];
+  const saved = (await readJson(file(), z.array(z.unknown()))) ?? [];
+  return saved.flatMap((item) => {
+    const { data, error } = OperationSchema.safeParse(item);
+    if (error) console.error("skipping an operation that cannot be read:", error);
+    return data ?? [];
+  });
 }
 
 /** Stores the operations that have not finished, one write at a time. */

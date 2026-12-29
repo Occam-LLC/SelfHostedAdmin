@@ -94,12 +94,10 @@ test("puts critical problems first", () => {
 test("reports changes of runners that failed and runners that were not taken over", () => {
   const operation = {
     id: "1",
-    kind: "SCALE" as const,
+    kind: "ADD" as const,
     gitHubUrl: "https://github.com/o/r",
     runnerId: null,
     customLabels: [],
-    runnerGroupId: null,
-    target: 2,
     runnerName: null,
     phase: "CHECKING" as const,
     error: null,

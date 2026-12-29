@@ -38,11 +38,11 @@ Runner state is polled every 3 seconds; job logs are streamed with server-sent e
 
 ## Managing runners
 
-A runner takes one job at a time. "N jobs in parallel" therefore means N runners, and a **group** is the set of runners that take the same jobs: same address, custom labels and runner group on GitHub. The user sets the number of a group; SelfHostedAdmin adds or removes runners until it is reached.
+A runner takes one job at a time. To run several jobs at once, the user adds several runners for the same address. SelfHostedAdmin never adds or removes a runner by itself.
 
 - Runners live in `RUNNERS_DIR/<repository>-<number>`. A number is never reused, because it would mix up two histories. The directory is not hidden, as some build tools skip hidden directories.
-- A new runner gets the `PATH` and environment of its group, or else of a login shell. It counts as added once GitHub reports it online. When anything fails, everything done for it is undone.
-- Before a runner is removed or stopped, its job is waited for. Idle runners go first. GitHub's registration is deleted first, so that no new job arrives. When GitHub refuses for good, for example because the repository is gone, a runner can be deleted from this machine only.
+- A new runner gets the `PATH` and environment of a runner with the same address, or else of a login shell. It counts as added once GitHub reports it online. When anything fails, everything done for it is undone.
+- Before a runner is removed or stopped, its job is waited for. GitHub's registration is deleted first, so that no new job arrives. When GitHub refuses for good, for example because the repository is gone, a runner can be deleted from this machine only.
 - A stopped runner stays stopped after a login or reboot (`launchctl disable`).
 - The worker logs of a removed runner stay in `DATA_DIR/removed-runners` for 30 days, so its jobs stay visible.
 - Every change is an **operation** in `DATA_DIR/operations.json`. It goes on after a restart, and a failed one stays with its reason until it is retried or dismissed.
@@ -54,17 +54,17 @@ A runner takes one job at a time. "N jobs in parallel" therefore means N runners
 
 A collapsible sidebar switches between the six sections and does nothing else. The runners section works like an open folder: one level below it is a link to each registered runner, those of one repository or organization together; their state is on the screens. Each screen answers one question.
 
-| Screen     | URL                  | Question                                                                  | Content                                                                                               |
-| ---------- | -------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Overview   | `/`                  | Is anything wrong, and what is running?                                   | alerts, running jobs, number of runners by state, last 24 hours                                       |
-| Jobs       | `/jobs`              | Which job ran when, and how did it end?                                   | every job, 25 to a page, filtered by period, result, runner and kind of job                           |
-| Job        | `/jobs/:jobId`       | Where is this job, and what happened?                                     | steps, caches and log                                                                                 |
-| Insights   | `/insights`          | Which kinds of job are slow or flaky?                                     | statistics per kind of job, jobs over time and by hour                                                |
-| Runners    | `/runners`           | Which runners are there, do they work, and how many jobs run in parallel? | parallel jobs per group with its controls, changes in progress, one line per runner filtered by state |
-| New runner | `/runners/new`       | For what should this machine take jobs?                                   | address, labels, parallel jobs                                                                        |
-| Runner     | `/runners/:runnerId` | What is the state, setup and disk use of this runner?                     | registration, start / stop / restart / delete, disk use by content, the 5 latest jobs                 |
-| Machine    | `/machine`           | Is the machine the bottleneck?                                            | load, memory, disk, disk use per runner                                                               |
-| Settings   | `/settings`          | How is SelfHostedAdmin itself set up?                                     | language, GitHub connection, version, update and restart                                              |
+| Screen     | URL                  | Question                                              | Content                                                                               |
+| ---------- | -------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Overview   | `/`                  | Is anything wrong, and what is running?               | alerts, running jobs, number of runners by state, last 24 hours                       |
+| Jobs       | `/jobs`              | Which job ran when, and how did it end?               | every job, 25 to a page, filtered by period, result, runner and kind of job           |
+| Job        | `/jobs/:jobId`       | Where is this job, and what happened?                 | steps, caches and log                                                                 |
+| Insights   | `/insights`          | Which kinds of job are slow or flaky?                 | statistics per kind of job, jobs over time and by hour                                |
+| Runners    | `/runners`           | Which runners are there, and do they work?            | changes in progress, one line per runner filtered by state                            |
+| New runner | `/runners/new`       | For what should this machine take jobs?               | address, labels                                                                       |
+| Runner     | `/runners/:runnerId` | What is the state, setup and disk use of this runner? | registration, start / stop / restart / delete, disk use by content, the 5 latest jobs |
+| Machine    | `/machine`           | Is the machine the bottleneck?                        | load, memory, disk, disk use per runner                                               |
+| Settings   | `/settings`          | How is SelfHostedAdmin itself set up?                 | language, GitHub connection, version, update and restart                              |
 
 Rules that keep the screens consistent:
 
@@ -72,7 +72,7 @@ Rules that keep the screens consistent:
 2. Elsewhere, a job or a runner is one line that links to its own screen.
 3. Only the job list shows every job, and it is always paged.
 4. A count links to a list with exactly that many rows.
-5. The number of a group is changed only in the runner list; one runner is changed only on its own screen.
+5. A runner is added from the runner list, and changed or deleted only on its own screen.
 6. A change that is going on is one line with its phase, next to what it changes.
 7. Filters and the page are in the URL. From the second page on, `at` keeps the list as it was when it was opened.
 
@@ -84,7 +84,7 @@ Job history is derived from the service `stdout.log` and joined with worker logs
 | ----------------------------------- | ---------------------------------------------------------------------------- |
 | Runner name and registration target | `.runner` in the runner directory                                            |
 | Running or stopped                  | presence of a `Runner.Listener` process                                      |
-| Labels, runner group, online        | GitHub's API, at most once a minute                                          |
+| Whether a new runner is online      | GitHub's API, while it is added                                              |
 | Idle / busy                         | presence of a `Runner.Worker` process under `Runner.Listener`                |
 | Job start, end, result              | service `stdout.log`                                                         |
 | Repository, run id, steps           | `_diag/Worker_*.log`                                                         |

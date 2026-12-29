@@ -45,26 +45,12 @@ export const ja: Dictionary = {
     version: "バージョン",
     target: "登録先",
     directory: "ディレクトリ",
-    each: "1台ごとの状態",
     recentJobs: "最近のジョブ",
     allJobs: "すべて見る",
   },
-  parallelism: {
-    heading: "並列数",
-    labels: "ラベル",
-    notConnected: "GitHub とつなぐと、runner を追加、削除できます。",
-    unregistered: "GitHub に登録がありません",
-    decrease: "減らす",
-    increase: "増やす",
-    stopped: (count, stopped) => `${count}(停止 ${stopped})`,
-    apply: (count) => `${count} に変更`,
-    removes: (names) => `${names} を削除します。実行中のジョブは終わるまで待ちます。`,
-    needs: (free, largest) =>
-      `ディスクの空きは ${free}。ここで最も大きい runner は ${largest} です。`,
-  },
   operation: {
     heading: "変更中",
-    scale: (target, count) => `${target} の並列数を ${count} に変更`,
+    add: (target) => `${target} の runner を追加`,
     kind: {
       DELETE: (runner) => `${runner} を削除`,
       FORGET: (runner) => `${runner} をこのマシンからだけ削除`,
@@ -114,7 +100,7 @@ export const ja: Dictionary = {
     forgetNote:
       "GitHub 側で削除できませんでした。リポジトリがもうない場合は、このマシンからだけ削除できます。GitHub に登録が残っている場合は、オフラインとして表示されます。",
     confirm: (runner) => `${runner} を削除しますか? 過去のジョブは30日間残ります。`,
-    last: "この組の最後の1台なので、対象のジョブはこのマシンで動かなくなります。",
+    last: "この登録先の最後の1台なので、対象のジョブはこのマシンで動かなくなります。",
   },
   newRunner: {
     heading: "runner を追加",
@@ -122,8 +108,7 @@ export const ja: Dictionary = {
     targetNote: "リポジトリ(owner/repository)か、組織の名前",
     labels: "追加のラベル(任意)",
     labelsNote: "カンマで区切ります。OS とアーキテクチャのラベルは自動で付きます。",
-    parallelismNote: (max) => `1〜${max}`,
-    exists: "同じ runner がすでにあります。並列数は一覧で変えてください。",
+    notConnected: "GitHub とつなぐと、runner を追加、削除できます。",
   },
   gitHub: {
     heading: "GitHub",
