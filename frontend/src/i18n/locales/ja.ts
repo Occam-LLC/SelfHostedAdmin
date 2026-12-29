@@ -257,7 +257,6 @@ export const ja: Dictionary = {
     job: "ワークフロー / ジョブ",
     repository: "リポジトリ",
     runner: "runner",
-    labelAndRunner: "ラベル / runner",
     started: "開始",
     duration: "所要時間",
     runs: "回数",

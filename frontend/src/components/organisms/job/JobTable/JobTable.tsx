@@ -30,7 +30,7 @@ export function JobTable({ jobs, runners, removed, now }: JobTableProps) {
           <th>{t.table.result}</th>
           <th>{t.table.job}</th>
           <th>{t.table.repository}</th>
-          <th>{t.table.labelAndRunner}</th>
+          <th>{t.table.runner}</th>
           <th>{t.table.started}</th>
           <th>{t.table.duration}</th>
           <th>{t.cache.heading}</th>

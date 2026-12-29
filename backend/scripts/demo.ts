@@ -31,19 +31,30 @@ const runners = [
   ...(["busy", "idle", "busy", "idle"] as const).map((state) => ({
     repository: "acme/storefront" as const,
     state,
-    labels: ["storefront"],
+    labels: ["mac-mini"],
     jobs: storefrontJobs,
   })),
   {
     repository: "acme/payments-api",
     state: "idle",
-    labels: ["docker", "arm-fast", "16gb"],
+    labels: ["mac-mini", "docker"],
     jobs: [
       ["CI", "integration", 9],
       ["Release", "publish", 3],
     ],
   },
-  { repository: "acme/mobile", state: "stopped", labels: ["ios"], jobs: [["Build", "ios", 14]] },
+  {
+    repository: "acme/mobile",
+    state: "stopped",
+    labels: ["mac-mini", "ios"],
+    jobs: [["Build", "ios", 14]],
+  },
+  {
+    repository: "acme/mobile",
+    state: "idle",
+    labels: ["mac-mini", "android"],
+    jobs: [["Build", "android", 8]],
+  },
 ] as const;
 
 // a fixed seed keeps the demo the same from run to run

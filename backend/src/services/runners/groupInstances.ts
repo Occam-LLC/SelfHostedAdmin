@@ -24,7 +24,7 @@ export interface NumberedInstance extends Instance {
 export interface RunnerGroup extends Traits {
   /** Names the runner in addresses. */
   id: string;
-  /** The addresses it has while other runners have the same labels, or have not. */
+  /** Addresses it has while there are other runners it could be taken for, or are not. */
   otherIds: string[];
   name: string;
   /** The ones registered now. */
@@ -45,9 +45,23 @@ export const toKey = ({ gitHubUrl, customLabels, runnerGroupId }: Traits) =>
 
 const pathOf = (gitHubUrl: string) => new URL(gitHubUrl).pathname.slice(1).replace(/\/$/, "");
 
-/** Names a runner after its labels, or after its address while they are unknown. */
-export const nameOf = ({ gitHubUrl, customLabels }: Traits) =>
-  customLabels ? sortLabels(customLabels).join(", ") || "self-hosted" : pathOf(gitHubUrl);
+const targetOf = (gitHubUrl: string) => pathOf(gitHubUrl).split("/").at(-1) ?? "";
+
+const isSameAddress = (a: Traits, b: Traits) =>
+  a.gitHubUrl.toLowerCase() === b.gitHubUrl.toLowerCase();
+
+const UNKNOWN = ["?"];
+
+/** Names a runner that is being added, so that it reads apart from those of its address. */
+export function nameNew(traits: Traits, runners: RunnerGroup[]) {
+  const target = targetOf(traits.gitHubUrl);
+  const isAlone = !runners.some(
+    (runner) => runner.instances.length > 0 && isSameAddress(runner, traits),
+  );
+  if (isAlone) return target;
+  const labels = sortLabels(traits.customLabels ?? UNKNOWN).join(", ");
+  return `${target} (${labels || "self-hosted"})`;
+}
 
 /** The number at the end of a runner's name. */
 export function findNumber(name: string) {
@@ -55,57 +69,73 @@ export function findNumber(name: string) {
   return digits ? Number(digits) : null;
 }
 
-// addresses of other screens, or no names of a path segment
-const RESERVED = new Set(["new", ".", ".."]);
+// addresses of other screens
+const RESERVED = ["new"];
 
-/** The addresses and names a runner can have, from the shortest to the most exact one. */
-function listNames(traits: Traits) {
-  const { customLabels, runnerGroupId } = traits;
-  const path = pathOf(traits.gitHubUrl);
-  const target = path.toLowerCase().split("/").at(-1) ?? "";
-  const base = customLabels
-    ? (sortLabels(customLabels).join(",") || "self-hosted")
-        .toLowerCase()
-        .replace(/[\s/\\?#%]+/g, "-")
-    : "unknown";
-  const name = nameOf(traits);
-  const full = `${base}@${path.toLowerCase().replace("/", ".")}`;
-  const exact = {
-    id: `${full}.group-${runnerGroupId ?? "default"}`,
-    name: `${name} (${path}, group ${runnerGroupId ?? "default"})`,
-  };
-  if (!customLabels) return [{ id: `${base}@${target}`, name }, { id: full, name }, exact];
-  return [
-    { id: base, name },
-    { id: `${base}@${target}`, name: `${name} (${path.split("/").at(-1)})` },
-    { id: full, name: `${name} (${path})` },
-    exact,
-  ];
+const toSegment = (text: string) => text.toLowerCase().replace(/[\s/\\?#%]+/g, "-");
+
+/** The labels that tell a runner from the others of its address, or all when none does. */
+function findOwnLabels({ customLabels }: Traits, siblings: Traits[]) {
+  if (!customLabels) return UNKNOWN;
+  const known = siblings.flatMap((item) => (item.customLabels ? [item.customLabels] : []));
+  const isShared = (label: string) =>
+    known.every((labels) => labels.some((item) => item.toLowerCase() === label.toLowerCase()));
+  const own = known.length > 0 ? customLabels.filter((label) => !isShared(label)) : [];
+  const labels = sortLabels(own.length > 0 ? own : customLabels);
+  return labels.length > 0 ? labels : ["self-hosted"];
 }
 
-/** Gives each runner the shortest address no other one has. All that share one get a longer one. */
-function assignNames(groups: Traits[], taken: Set<string>) {
-  const options = groups.map(listNames);
-  const levels = groups.map(() => 0);
-  const current = () => options.map((list, index) => list[levels[index]!]!);
-  for (;;) {
-    const names = current();
-    const clashing = names.flatMap(({ id }, index) =>
-      (RESERVED.has(id) || taken.has(id) || names.filter((other) => other.id === id).length > 1) &&
-      levels[index]! < options[index]!.length - 1
-        ? [index]
-        : [],
-    );
-    if (clashing.length === 0) break;
-    for (const index of clashing) levels[index]!++;
-  }
-  // labels that differ only in characters an address cannot have
-  const seen = new Set(taken);
-  return current().map(({ id, name }, index) => {
+/**
+ * Names a runner after its repository or organization. The owner is added while another repository
+ * has the same name, and labels while the address has other runners in `rivals`.
+ */
+function nameRunner(traits: Traits, rivals: Traits[], all: Traits[]) {
+  const { gitHubUrl, runnerGroupId } = traits;
+  const target = targetOf(gitHubUrl);
+  const isTargetShared = rivals.some(
+    (item) =>
+      !isSameAddress(item, traits) &&
+      targetOf(item.gitHubUrl).toLowerCase() === target.toLowerCase(),
+  );
+  const path = isTargetShared ? pathOf(gitHubUrl) : target;
+  const address = toSegment(path.replace("/", "."));
+  const siblings = rivals.filter((item) => isSameAddress(item, traits));
+  if (siblings.length === 1) return { id: address, name: path };
+
+  const labels = findOwnLabels(
+    traits,
+    all.filter((item) => isSameAddress(item, traits)),
+  );
+  const hasSameLabels = (item: Traits) =>
+    toKey({ ...item, runnerGroupId: null }) === toKey({ ...traits, runnerGroupId: null });
+  const differsByGroup = siblings.filter(hasSameLabels).length > 1;
+  const group = runnerGroupId ?? "default";
+  return {
+    id: `${address}@${toSegment(labels.join(","))}${differsByGroup ? `.group-${group}` : ""}`,
+    name: `${path} (${labels.join(", ")}${differsByGroup ? `, group ${group}` : ""})`,
+  };
+}
+
+/** Names the runners. Removed ones must not change the name of one that is there. */
+function assignNames(live: Traits[], gone: Traits[]) {
+  const all = [...live, ...gone];
+  const seen = new Set(RESERVED);
+  return all.map((traits, index) => {
+    const { id, name } = nameRunner(traits, index < live.length ? live : all, all);
+    // labels that differ only in characters an address cannot have
     let unique = id;
     for (let count = 2; seen.has(unique); count++) unique = `${id}~${count}`;
     seen.add(unique);
-    return { id: unique, name, otherIds: options[index]!.map((option) => option.id) };
+    const path = pathOf(traits.gitHubUrl);
+    const addresses = [targetOf(traits.gitHubUrl), path.replace("/", ".")].map(toSegment);
+    // removed ones count, so that a link stays valid when the others of an address are deleted
+    const siblings = all.filter((item) => isSameAddress(item, traits));
+    const labels = [siblings, []].map((items) => toSegment(findOwnLabels(traits, items).join(",")));
+    const otherIds = addresses.flatMap((address) => [
+      address,
+      ...labels.map((item) => `${address}@${item}`),
+    ]);
+    return { id: unique, name, otherIds };
   });
 }
 
@@ -124,8 +154,7 @@ export function groupInstances(instances: Instance[]): RunnerGroup[] {
   members.sort((a, b) => Number(isLive(b)) - Number(isLive(a)));
   const live = members.filter(isLive).map((items) => items[0]!);
   const gone = members.filter((items) => !isLive(items)).map((items) => items[0]!);
-  const liveNames = assignNames(live, new Set());
-  const names = [...liveNames, ...assignNames(gone, new Set(liveNames.map(({ id }) => id)))];
+  const names = assignNames(live, gone);
   return members
     .map((items, index) => {
       // the removed ones count too, or a past job would point to another runner

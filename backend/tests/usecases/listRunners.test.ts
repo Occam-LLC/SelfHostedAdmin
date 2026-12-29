@@ -46,7 +46,7 @@ describe("GET /api/runners", () => {
 
     expect(body.runners).toMatchObject([
       {
-        id: "self-hosted",
+        id: "repo",
         parallelism: 3,
         instances: [
           { name: "busy", status: "BUSY", currentJob: { jobId: 200 } },

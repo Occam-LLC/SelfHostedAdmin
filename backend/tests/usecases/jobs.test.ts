@@ -89,7 +89,7 @@ describe("GET /api/jobs/{jobId}", () => {
     const response = await api.request(`/api/jobs/${jobRecordId}`);
 
     expect(await response.json()).toMatchObject({
-      runnerId: "ios",
+      runnerId: "repo",
       instance: { name: "mac-7", number: 7 },
       result: "UNKNOWN",
       steps: [{ name: "Test", result: "UNKNOWN", completedAt: null }],

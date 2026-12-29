@@ -24,27 +24,44 @@ it("makes one runner of all that take the same jobs", () => {
     instance("O/etax-agent", "mini-etax-agent-3", ["agent", "etax"]),
   ]);
   expect(others).toEqual([]);
-  expect(runner).toMatchObject({ id: "agent,etax", name: "agent, Etax" });
+  expect(runner).toMatchObject({ id: "etax-agent", name: "etax-agent" });
   expect(runner!.instances.map(({ number }) => number)).toEqual([1, 2, 3, 10]);
 });
 
-it("keeps runners of different addresses, labels and groups apart", () => {
+it("names a runner after its repository, and adds only what tells it from the others", () => {
+  const namesOf = (instances: Instance[]) =>
+    groupInstances(instances).map(({ id, name }) => [id, name]);
+  // a label that all have tells nothing
   expect(
-    idsOf([
+    namesOf([
+      instance("o/Web", "a-1", ["mini3"]),
+      instance("o/api", "a-2", ["mini3", "ios"]),
+      instance("o/api", "a-3", ["mini3", "Fast", "docker"]),
+      instance("o/api", "a-4", ["mini3"]),
+      instance("acme", "a-5", []),
+    ]),
+  ).toEqual([
+    ["acme", "acme"],
+    ["api@docker,fast", "api (docker, Fast)"],
+    ["api@ios", "api (ios)"],
+    ["api@mini3", "api (mini3)"],
+    ["web", "Web"],
+  ]);
+  expect(
+    namesOf([
       instance("o/web", "a-1", []),
-      instance("o/api", "a-2", []),
-      instance("o/web", "a-3", ["ios"]),
-      instance("o/web", "a-4", ["ios", "fast"]),
-    ]).sort(),
-  ).toEqual(["fast,ios", "ios", "self-hosted@api", "self-hosted@web"]);
-  expect(idsOf([instance("a/web", "a-1", []), instance("b/web", "a-2", [])])).toEqual([
-    "self-hosted@a.web",
-    "self-hosted@b.web",
+      instance("o/web", "a-2", ["ios"]),
+      instance("p/web", "a-3", []),
+    ]),
+  ).toEqual([
+    ["o.web@ios", "o/web (ios)"],
+    ["o.web@self-hosted", "o/web (self-hosted)"],
+    ["p.web", "p/web"],
   ]);
   const grouped = instance("acme", "a-2", [], { runnerGroupId: 5 });
-  expect(idsOf([instance("acme", "a-1", []), grouped])).toEqual([
-    "self-hosted@acme.group-5",
-    "self-hosted@acme.group-default",
+  expect(namesOf([instance("acme", "a-1", []), grouped])).toEqual([
+    ["acme@self-hosted.group-5", "acme (self-hosted, group 5)"],
+    ["acme@self-hosted.group-default", "acme (self-hosted, group default)"],
   ]);
 });
 
@@ -54,19 +71,21 @@ it("does not take unknown labels for none", () => {
     instance("o/web", "a-2", null),
     instance("o/web", "a-3", null),
   ]);
-  expect(runners.map(({ id, name }) => [id, name])).toEqual([
-    ["unknown@web", "o/web"],
-    ["self-hosted", "self-hosted"],
+  expect(runners.map(({ name, instances }) => [name, instances.length])).toEqual([
+    ["web (?)", 2],
+    ["web (self-hosted)", 1],
   ]);
-  expect(runners[0]!.instances).toHaveLength(2);
 });
 
 it("gives every runner an address of its own that a browser keeps", () => {
-  expect(idsOf([instance("o/web", "a-1", ["new"])])).toEqual(["new@web"]);
-  expect(idsOf([instance("o/web", "a-1", [".."])])).toEqual(["..@web"]);
-  const ids = idsOf([instance("o/web", "a-1", ["a/b"]), instance("o/web", "a-2", ["a b"])]);
-  expect(new Set(ids).size).toBe(2);
-  expect(ids.join()).not.toMatch(/[/\s]/);
+  expect(idsOf([instance("o/new", "a-1", [])])).toEqual(["new~2"]);
+  const ids = idsOf([
+    instance("o/web", "a-1", ["a/b"]),
+    instance("o/web", "a-2", ["a b"]),
+    instance("o/web", "a-3", null),
+  ]);
+  expect(new Set(ids).size).toBe(3);
+  expect(ids.join()).not.toMatch(/[/\s?]/);
 });
 
 it("shows a number only while it can mean one instance, removed ones included", () => {
@@ -82,11 +101,11 @@ it("shows a number only while it can mean one instance, removed ones included", 
   expect(numbers(runner!.removedInstances)).toEqual({ "other-3": null, "mini-web-4": 4 });
 });
 
-it("does not let a removed runner take the address of one that is there", () => {
+it("does not let a removed runner change the name of one that is there", () => {
   const removed = instance("o/web", "a-1", ["ios"], { isRemoved: true });
-  const runners = groupInstances([removed, instance("o/api", "a-2", ["ios"])]);
+  const runners = groupInstances([removed, instance("o/web", "a-2", ["mini3"])]);
   expect(runners.map(({ id, instances }) => [id, instances.length])).toEqual([
-    ["ios", 1],
-    ["ios@web", 0],
+    ["web", 1],
+    ["web@ios", 0],
   ]);
 });
