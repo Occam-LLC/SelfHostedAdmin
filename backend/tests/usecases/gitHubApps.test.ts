@@ -142,8 +142,10 @@ describe("connecting with a GitHub App", () => {
       { gitHubUrl: "https://github.com/owner/repo", error: null },
       { gitHubUrl: "https://github.com/owner/second", error: { code: "NOT_FOUND" } },
     ]);
-    const repositories = await call("GET", "/api/github/repositories");
-    expect(await repositories.json()).toEqual({ repositories: ["https://github.com/owner/repo"] });
+    const addresses = await call("GET", "/api/github/addresses");
+    expect(await addresses.json()).toEqual({
+      addresses: ["https://github.com/owner", "https://github.com/owner/repo"],
+    });
     const management = await call("GET", "/api/runner-management");
     expect(await management.json()).toMatchObject({ isConnected: true });
   });
@@ -165,10 +167,27 @@ describe("connecting with a GitHub App", () => {
   it("falls back to the token where the app has no access", async () => {
     await call("PUT", "/api/github", { token: "good" });
     expect((await readStatus()).targets.map(({ error }) => error)).toEqual([null, null]);
-    const repositories = await call("GET", "/api/github/repositories");
-    expect(await repositories.json()).toEqual({
-      repositories: ["https://github.com/owner/repo", "https://github.com/owner/second"],
+    const addresses = await call("GET", "/api/github/addresses");
+    expect(await addresses.json()).toEqual({
+      addresses: [
+        "https://github.com/owner",
+        "https://github.com/owner/repo",
+        "https://github.com/owner/second",
+      ],
     });
+    await call("DELETE", "/api/github");
+  });
+
+  it("offers the repositories even when the token may not read the organizations", async () => {
+    gitHub.state.hidesOrganizations = true;
+    const { listAddresses } = await import("../../src/gateways/gitHub");
+    await call("PUT", "/api/github", { token: "good" });
+    gitHub.state.installed = [];
+    expect(await listAddresses()).toEqual([
+      "https://github.com/owner/repo",
+      "https://github.com/owner/second",
+    ]);
+    gitHub.state.installed = ["owner/repo"];
     await call("DELETE", "/api/github");
   });
 
@@ -179,7 +198,7 @@ describe("connecting with a GitHub App", () => {
     const status = await readStatus();
     expect(status.apps).toMatchObject([{ isInstalled: false, error: { code: "FORBIDDEN" } }]);
     expect(status.targets.map(({ error }) => error?.code)).toEqual(["FORBIDDEN", "FORBIDDEN"]);
-    expect((await call("GET", "/api/github/repositories")).status).toBe(400);
+    expect((await call("GET", "/api/github/addresses")).status).toBe(400);
     gitHub.state.hasApp = true;
   });
 

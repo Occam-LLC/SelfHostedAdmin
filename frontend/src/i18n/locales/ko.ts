@@ -105,7 +105,8 @@ export const ko: Dictionary = {
   newRunner: {
     heading: "러너 추가",
     add: "추가",
-    targetNote: "저장소(owner/repository) 또는 조직 이름",
+    targetNote: "저장소나 조직을 선택하거나 이름(owner/repository)을 입력하세요",
+    targetMissing: "목록에 없으면 설정에서 저장소를 추가하세요",
     labels: "추가 레이블(선택)",
     labelsNote: "쉼표로 구분합니다. OS와 아키텍처 레이블은 자동으로 붙습니다.",
     notConnected: "GitHub에 연결하면 러너를 추가하고 삭제할 수 있습니다.",

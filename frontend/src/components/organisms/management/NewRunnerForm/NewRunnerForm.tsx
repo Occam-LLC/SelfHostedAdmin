@@ -6,7 +6,7 @@ import { Col } from "@components/atoms/Col";
 import { Row } from "@components/atoms/Row";
 import { Text } from "@components/atoms/Text";
 import { TextField } from "@components/atoms/TextField";
-import { useListRepositories } from "@generated/api";
+import { useListAddresses } from "@generated/api";
 import { useI18n } from "@i18n";
 import { ProblemText } from "../ProblemText";
 import { useManagement } from "../hooks/useManagement";
@@ -19,7 +19,7 @@ export function NewRunnerForm() {
   const [labels, setLabels] = useState("");
   const { management, failed, add } = useManagement();
   const isConnected = Boolean(management?.isConnected);
-  const repositories = useListRepositories({ query: { enabled: isConnected, retry: false } });
+  const addresses = useListAddresses({ query: { enabled: isConnected, retry: false } });
 
   if (!management) {
     return <Text color="muted">{failed ? t.state.loadFailed : t.state.loading}</Text>;
@@ -57,13 +57,17 @@ export function NewRunnerForm() {
             label={t.runner.target}
             note={t.newRunner.targetNote}
             placeholder="owner/repository"
-            suggestions={(repositories.data?.status === 200
-              ? repositories.data.data.repositories
-              : []
-            ).map((url) => new URL(url).pathname.slice(1))}
+            suggestions={(addresses.data?.status === 200 ? addresses.data.data.addresses : []).map(
+              (url) => new URL(url).pathname.slice(1),
+            )}
             value={address}
             onChange={setAddress}
           />
+          <Row justify="start">
+            <Link href="/settings">
+              <Text size="sm">{t.newRunner.targetMissing}</Text>
+            </Link>
+          </Row>
           <TextField
             label={t.newRunner.labels}
             note={t.newRunner.labelsNote}

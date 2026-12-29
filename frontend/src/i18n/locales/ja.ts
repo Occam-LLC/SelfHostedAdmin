@@ -105,7 +105,8 @@ export const ja: Dictionary = {
   newRunner: {
     heading: "runner を追加",
     add: "追加",
-    targetNote: "リポジトリ(owner/repository)か、組織の名前",
+    targetNote: "リポジトリか organization を選ぶか、名前(owner/repository)を入力してください",
+    targetMissing: "一覧にないときは、設定で対象のリポジトリを追加してください",
     labels: "追加のラベル(任意)",
     labelsNote: "カンマで区切ります。OS とアーキテクチャのラベルは自動で付きます。",
     notConnected: "GitHub とつなぐと、runner を追加、削除できます。",
