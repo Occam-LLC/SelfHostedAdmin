@@ -4,7 +4,7 @@ import { jsonResponse } from "../lib/problem";
 import { listUnmanagedRunners } from "../repositories/managedRunners";
 import { readRunnerConfig } from "../repositories/runnerFiles";
 import { RunnerManagementSchema } from "../schemas/runnerManagement";
-import { listOperations } from "../services/operations/runOperations";
+import { describeOperations } from "../services/operations/describeOperations";
 
 export const getRunnerManagementRoute = createRoute({
   method: "get",
@@ -21,7 +21,7 @@ export const getRunnerManagementHandler: RouteHandler<typeof getRunnerManagement
   const unmanaged = await listUnmanagedRunners();
   const body = {
     isConnected: await isGitHubConnected(),
-    operations: listOperations(),
+    operations: await describeOperations(),
     unmanaged: await Promise.all(
       unmanaged.map(async (directory) => {
         const { agentName, gitHubUrl } = await readRunnerConfig(directory);

@@ -19,7 +19,7 @@ A web dashboard that runs the GitHub self-hosted runners on your own Mac: add an
 - **Jobs** — every job of the last 30 days, 25 to a page, filtered by period, result, runner and kind of job
 - **Job** — the steps with result and duration, the caches it hit or missed, and its own **log**, live while the job runs and kept for 30 days
 - **Insights** — success rate, median and longest duration and total time per kind of job, and when the runners are busy
-- **Runners** — add and remove runners, set how many jobs run in parallel, start, stop and restart them; state, version, and what each one keeps on disk
+- **Runners** — add and remove runners, set how many jobs each runs in parallel, start, stop and restart them; which part of it runs which job, version, and what it keeps on disk
 - **Machine** — CPU load, memory, disk, and how much of it each runner takes
 - **Settings** — choose the language, connect GitHub, update and restart SelfHostedAdmin
 - English, 日本語, 简体中文 and 한국어
@@ -93,7 +93,7 @@ The server has **no authentication of its own** and listens on `127.0.0.1` only.
 ## Limitations
 
 - macOS only. Runners run as services of the user who installed SelfHostedAdmin.
-- A runner takes one job at a time, so running N jobs at once takes N runners, each with its own work folder on disk. Jobs that share a port or a file outside the work folder can get in each other's way.
+- A runner that takes N jobs at once is registered N times on GitHub, as each registration takes one job at a time. Each has its own work folder on disk. Jobs that share a port or a file outside the work folder can get in each other's way.
 - Runners that were set up by hand are taken over with one button; until then their jobs are not shown.
 - It relies on the runner's internal log formats, which a runner update can change.
 - Logs are recorded only for jobs that run while SelfHostedAdmin is running; a log with a missing part says so. Logs are kept for 30 days, up to 1 GB in total.

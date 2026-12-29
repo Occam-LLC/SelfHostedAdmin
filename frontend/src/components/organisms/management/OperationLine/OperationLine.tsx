@@ -10,9 +10,10 @@ import { useManagement } from "../hooks/useManagement";
 /** What an operation does, to which runner or address. */
 export function describeOperation(operation: Operation, t: Dictionary) {
   const address = new URL(operation.gitHubUrl).pathname.slice(1);
-  return operation.kind === "ADD"
-    ? t.operation.add(address)
-    : t.operation.kind[operation.kind](operation.runnerName ?? address);
+  const { kind, runnerName, parallelism } = operation;
+  if (kind === "ADD") return t.operation.add(runnerName, address);
+  if (kind === "RESIZE") return t.operation.resize(runnerName, parallelism ?? 0);
+  return t.operation.kind[kind](runnerName);
 }
 
 /** How far a change has come, or why it stopped, with the way out of it. */
@@ -20,15 +21,10 @@ export function OperationLine({ operation }: { operation: Operation }) {
   const { t } = useI18n();
   const { retry, cancel } = useManagement();
   const { id: operationId, error, phase } = operation;
-  const subject = operation.kind === "ADD" && operation.runnerName;
   return (
     <Row wrap>
       <Col gap="xs">
-        <Text size="sm">
-          {[describeOperation(operation, t), subject, t.operation.phase[phase]]
-            .filter(Boolean)
-            .join(" · ")}
-        </Text>
+        <Text size="sm">{`${describeOperation(operation, t)} · ${t.operation.phase[phase]}`}</Text>
         {error && (
           <>
             <Row justify="start">

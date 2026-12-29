@@ -8,7 +8,7 @@ import { jobResults } from "@configs/jobResults";
 import { JobRecord, JobResult, RemovedRunner, Runner } from "@generated/api";
 import { useI18n } from "@i18n";
 import { formatDateTime, formatDuration } from "@utils/format";
-import { jobHref } from "@utils/jobFilter";
+import { jobHref, jobKey } from "@utils/jobFilter";
 import { durationOf } from "@utils/jobStats";
 import { CacheSummary } from "../CacheSummary";
 
@@ -41,14 +41,14 @@ export function JobTable({ jobs, runners, removed, now }: JobTableProps) {
           const title = `${job.workflow ?? "—"} / ${job.name}`;
           const href = job.id && jobHref(job.id);
           return (
-            <LinkRow key={`${job.runnerId} ${job.startedAt} ${job.id}`} href={href}>
+            <LinkRow key={jobKey(job)} href={href}>
               <td>
                 <Badge color={jobResults[job.result].color}>{t.jobResult[job.result]}</Badge>
               </td>
               <td>{href ? <Link href={href}>{title}</Link> : title}</td>
               <td>{job.repository ?? "—"}</td>
               <td>
-                <RunnerName runnerId={job.runnerId} runners={runners} removed={removed} />
+                <RunnerName job={job} runners={runners} removed={removed} />
               </td>
               <td>{formatDateTime(Date.parse(job.startedAt), locale)}</td>
               <td>

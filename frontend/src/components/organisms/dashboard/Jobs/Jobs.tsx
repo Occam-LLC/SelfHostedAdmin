@@ -15,6 +15,7 @@ import {
   lastChange,
   pickJobs,
   readFilter,
+  resolveRunner,
   writeFilter,
 } from "@utils/jobFilter";
 import { groupByType } from "@utils/jobStats";
@@ -32,10 +33,11 @@ export function Jobs() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
   const frozen = useHistoryState<FrozenList | null>();
-  const filter = readFilter(params);
+  const asked = readFilter(params);
   return (
     <DataGate>
       {({ runners, removed, jobs, now }) => {
+        const filter = resolveRunner(asked, [...runners, ...removed]);
         const wanted = Number(params.get("page"));
         // later pages stay as they were when they were opened, or new jobs would push rows along
         const at = (wanted > 1 && Number(params.get("at"))) || null;

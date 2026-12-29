@@ -1,29 +1,14 @@
-import { basename } from "node:path";
 import { createRoute, RouteHandler } from "@hono/zod-openapi";
 import { listCommandLines } from "../gateways/processes";
-import {
-  listManagedRunners,
-  listRemovedRunners,
-  readAddedAt,
-  readCustomLabels,
-  readRemoval,
-} from "../repositories/managedRunners";
-import {
-  findLatestWorkerLog,
-  readRunnerConfig,
-  readServiceLog,
-  readWorkerLog,
-} from "../repositories/runnerFiles";
-import {
-  RemovedRunnerResponse,
-  RunnerListSchema,
-  RunnerResponse,
-  RunnerStatus,
-} from "../schemas/runner";
+import { readAddedAt, readRemoval } from "../repositories/managedRunners";
+import { findLatestWorkerLog, readServiceLog, readWorkerLog } from "../repositories/runnerFiles";
+import { InstanceResponse, RunnerListSchema, RunnerStatus } from "../schemas/runner";
 import { detectStatus } from "../services/runners/detectStatus";
 import { findFirstJobStart } from "../services/jobs/parseServiceLog";
 import { parseWorkerLog } from "../services/runners/parseWorkerLog";
-import { updateLabels } from "../services/runners/updateLabels";
+import { NumberedInstance, toKey } from "../services/runners/groupInstances";
+import { listRunnerGroups } from "../services/runners/listRunnerGroups";
+import { listOperations } from "../services/operations/runOperations";
 
 export const listRunnersRoute = createRoute({
   method: "get",
@@ -39,46 +24,58 @@ export const listRunnersRoute = createRoute({
   },
 });
 
+async function describeInstance(
+  { directory, name, number }: NumberedInstance,
+  commandLines: string[],
+): Promise<InstanceResponse> {
+  const status = detectStatus(directory, commandLines);
+  const log = status === RunnerStatus.Busy ? await findLatestWorkerLog(directory) : undefined;
+  const job = log && parseWorkerLog(log.name, await readWorkerLog(directory, log));
+  const serviceLog = await readServiceLog(directory);
+  const versions = [...serviceLog.matchAll(/runner version: '([\d.]+)'/g)];
+  return {
+    name,
+    number,
+    directory,
+    status,
+    currentJob: job ?? null,
+    version: versions.at(-1)?.[1] ?? null,
+    hasHistory: serviceLog !== "",
+    firstJobAt: findFirstJobStart(serviceLog),
+    addedAt: await readAddedAt(directory),
+  };
+}
+
+const describeRemoved = async ({ directory, name, number }: NumberedInstance) => ({
+  name,
+  number,
+  firstJobAt: findFirstJobStart(await readServiceLog(directory)),
+  ...(await readRemoval(directory)),
+});
+
 export const listRunnersHandler: RouteHandler<typeof listRunnersRoute> = async (c) => {
-  const [directories, archives, commandLines] = await Promise.all([
-    listManagedRunners(),
-    listRemovedRunners(),
-    listCommandLines(),
-  ]);
-  // the list must not wait for GitHub, so new labels show up in the next one
-  void updateLabels(directories);
-  const runners = await Promise.all(
-    directories.map(async (directory): Promise<RunnerResponse> => {
-      const config = await readRunnerConfig(directory);
-      const status = detectStatus(directory, commandLines);
-      const log = status === RunnerStatus.Busy ? await findLatestWorkerLog(directory) : undefined;
-      const job = log && parseWorkerLog(log.name, await readWorkerLog(directory, log));
-      const serviceLog = await readServiceLog(directory);
-      const versions = [...serviceLog.matchAll(/runner version: '([\d.]+)'/g)];
+  const [groups, commandLines] = await Promise.all([listRunnerGroups(), listCommandLines()]);
+  const operations = listOperations();
+  const described = await Promise.all(
+    groups.map(async (group) => {
+      const operation = operations.find((item) => !item.error && toKey(item) === toKey(group));
       return {
-        version: versions.at(-1)?.[1] ?? null,
-        id: basename(directory),
-        directory,
-        name: config.agentName,
-        agentId: config.agentId,
-        gitHubUrl: config.gitHubUrl,
-        status,
-        currentJob: job ?? null,
-        hasHistory: serviceLog !== "",
-        firstJobAt: findFirstJobStart(serviceLog),
-        addedAt: await readAddedAt(directory),
-        customLabels: await readCustomLabels(directory),
+        id: group.id,
+        otherIds: group.otherIds,
+        name: group.name,
+        gitHubUrl: group.gitHubUrl,
+        customLabels: group.customLabels,
+        parallelism: operation?.parallelism ?? group.instances.length,
+        instances: await Promise.all(
+          group.instances.map((instance) => describeInstance(instance, commandLines)),
+        ),
+        removedInstances: await Promise.all(group.removedInstances.map(describeRemoved)),
       };
     }),
   );
-  const removed = await Promise.all(
-    archives.map(async (archive): Promise<RemovedRunnerResponse> => ({
-      id: basename(archive),
-      name: (await readRunnerConfig(archive)).agentName,
-      firstJobAt: findFirstJobStart(await readServiceLog(archive)),
-      customLabels: await readCustomLabels(archive),
-      ...(await readRemoval(archive)),
-    })),
-  );
+  const runners = described.filter(({ instances }) => instances.length > 0);
+  const removed = described
+    .filter(({ instances }) => instances.length === 0)
+    .map(({ id, otherIds, name, removedInstances }) => ({ id, otherIds, name, removedInstances }));
   return c.json({ runners, removed }, 200);
 };

@@ -1,14 +1,17 @@
-import { basename } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   deleteExpiredArchives,
   findMovedRunner,
+  isLeaving,
   listManagedRunners,
   listUnlistedRunners,
   listUnmanagedRunners,
 } from "../../repositories/managedRunners";
 import { loadOperations, saveOperations } from "../../repositories/operations";
-import { readRunnerConfig } from "../../repositories/runnerFiles";
 import { Operation, OperationKind, OperationPhase } from "../../schemas/operation";
+import { RunnerStatus } from "../../schemas/runner";
+import { findNumber, Instance, toKey, Traits } from "../runners/groupInstances";
+import { listInstances, updateRegistrations } from "../runners/listRunnerGroups";
 import { describeError } from "./describeError";
 import {
   addRunner,
@@ -17,6 +20,9 @@ import {
   dismantleRunner,
   forgetRunner,
   importRunner,
+  POLL_MS,
+  readStatus,
+  removeRunner,
   startRunner,
   stopRunner,
 } from "./steps";
@@ -33,40 +39,123 @@ export class ConflictError extends Error {}
 
 export const listOperations = () => [...operations.values()];
 
-/** Finds the runner whose environment a new one gets: one that takes the same jobs, if possible. */
-async function findPeer({ gitHubUrl, peerId }: Operation) {
-  const directories = await listManagedRunners();
-  const peer = directories.find((directory) => basename(directory) === peerId);
-  if (peer) return peer;
-  for (const directory of directories) {
-    const config = await readRunnerConfig(directory);
-    if (config.gitHubUrl.toLowerCase() === gitHubUrl.toLowerCase()) return directory;
+/** Finds the instances of a runner. Their number can change while an operation goes on. */
+const findInstances = async (traits: Traits) =>
+  (await listInstances()).filter((item) => !item.isRemoved && toKey(item) === toKey(traits));
+
+/** Finds the runner whose environment a new instance gets: one of the same runner, if possible. */
+async function findPeer({ gitHubUrl }: Operation, instances: Instance[]) {
+  const others = (await listInstances()).filter(
+    (item) => !item.isRemoved && item.gitHubUrl.toLowerCase() === gitHubUrl.toLowerCase(),
+  );
+  return (instances[0] ?? others[0])?.directory;
+}
+
+const isAbort = (error: unknown) => error instanceof Error && error.name === "AbortError";
+
+/** The step that changes the number of instances. It ends early when the number asked for changes. */
+type Step = { controller: AbortController; isNeeded: (parallelism: number) => boolean };
+const steps = new Map<string, Step>();
+
+async function addInstance(context: Context, instances: Instance[]) {
+  const statuses = await Promise.all(instances.map((item) => readStatus(item.directory)));
+  const directory = await addRunner(context, {
+    peer: await findPeer(context.operation, instances),
+    // a runner the user stopped must not start to take jobs because it got bigger
+    isStopped: statuses.length > 0 && statuses.every((status) => status === RunnerStatus.Stopped),
+  });
+  await updateRegistrations([directory]);
+  // or it would go on adding without ever getting there
+  if (!(await findInstances(context.operation)).some((item) => item.directory === directory)) {
+    throw new Error("GitHub gave the new runner other labels than the ones asked for");
   }
-  return undefined;
+}
+
+/** Removes the instance that is missed least, or waits for one when all have a job. */
+async function removeInstance(context: Context, instances: Instance[]) {
+  const candidates = await Promise.all(
+    instances.map(async (item) => ({ ...item, status: await readStatus(item.directory) })),
+  );
+  const order = [RunnerStatus.Stopped, RunnerStatus.Idle, RunnerStatus.Busy] as RunnerStatus[];
+  const [first] = candidates.sort(
+    (a, b) =>
+      order.indexOf(a.status) - order.indexOf(b.status) ||
+      (findNumber(b.name) ?? 0) - (findNumber(a.name) ?? 0),
+  );
+  const isRemoved =
+    first && first.status !== RunnerStatus.Busy && (await removeRunner(context, first.directory));
+  if (isRemoved) return;
+  context.report(OperationPhase.WaitingForJob);
+  await sleep(POLL_MS, undefined, { signal: context.signal });
+}
+
+/** Adds and removes instances until there are as many as asked for, which can change meanwhile. */
+async function resizeRunner(context: Context) {
+  const { operation, signal } = context;
+  for (let isFirst = true; ; isFirst = false) {
+    signal.throwIfAborted();
+    const instances = await findInstances(operation);
+    // GitHub does not know this one any more, so it cannot be kept
+    const leaving = instances.find(({ directory }) => isLeaving(directory));
+    if (leaving) {
+      await deleteRunner(context, leaving.directory);
+      continue;
+    }
+    const target = operation.parallelism ?? instances.length;
+    const count = instances.length;
+    if (count === target) return;
+    // the user adds a runner to get more, never to lose what is there
+    if (operation.kind === OperationKind.Add && count > target) return;
+    if (operation.kind === OperationKind.Resize && isFirst && count === 0) {
+      throw new Error("The labels of the runner have changed, or it is gone");
+    }
+    const isGrowing = count < target;
+    const controller = new AbortController();
+    steps.set(operation.id, {
+      controller,
+      isNeeded: (parallelism) => (isGrowing ? parallelism > count : parallelism < count),
+    });
+    const step = { ...context, signal: AbortSignal.any([signal, controller.signal]) };
+    try {
+      await (isGrowing ? addInstance(step, instances) : removeInstance(step, instances));
+    } catch (error) {
+      if (signal.aborted || !controller.signal.aborted || !isAbort(error)) throw error;
+    } finally {
+      steps.delete(operation.id);
+    }
+  }
+}
+
+async function takeOver(context: Context, origin: string) {
+  const isThere = (await listUnmanagedRunners()).includes(origin);
+  const directory = isThere ? origin : await findMovedRunner(origin);
+  if (directory) await importRunner(context, origin, directory);
+}
+
+async function changeInstance(context: Context, directory: string) {
+  const { kind } = context.operation;
+  if (kind === OperationKind.Forget) return await forgetRunner(context, directory);
+  if (kind === OperationKind.Delete) return await deleteRunner(context, directory);
+  if (kind !== OperationKind.Start) await stopRunner(context, directory);
+  if (kind !== OperationKind.Stop) await startRunner(context, directory);
 }
 
 async function execute(context: Context) {
   const { operation } = context;
-  if (operation.kind === OperationKind.Import) {
-    const origin = operation.runnerId ?? "";
-    const isThere = (await listUnmanagedRunners()).includes(origin);
-    const directory = isThere ? origin : await findMovedRunner(origin);
-    if (directory) await importRunner(context, origin, directory);
-    return;
+  const { kind, origin } = operation;
+  if (kind === OperationKind.Import) return await takeOver(context, origin ?? "");
+  if (kind === OperationKind.Add || kind === OperationKind.Resize) {
+    return await resizeRunner(context);
   }
-  const directory = (await listManagedRunners()).find(
-    (item) => basename(item) === operation.runnerId,
+  // each one waits for its own job only
+  const results = await Promise.allSettled(
+    (await listManagedRunners())
+      .filter((directory) => operation.directories?.includes(directory))
+      .map((directory) => changeInstance(context, directory)),
   );
-  if (operation.kind === OperationKind.Add) {
-    if (!directory) await addRunner(context, await findPeer(operation));
-    return;
-  }
-  // finished before a restart
-  if (!directory) return;
-  if (operation.kind === OperationKind.Forget) return await forgetRunner(context, directory);
-  if (operation.kind === OperationKind.Delete) return await deleteRunner(context, directory);
-  if (operation.kind !== OperationKind.Start) await stopRunner(context, directory);
-  if (operation.kind !== OperationKind.Stop) await startRunner(context, directory);
+  const failures = results.flatMap((item) => (item.status === "rejected" ? [item.reason] : []));
+  // a failure tells more than the cancellation of the others
+  if (failures.length > 0) throw failures.find((error) => !isAbort(error)) ?? failures[0];
 }
 
 function run(operation: Operation) {
@@ -74,25 +163,26 @@ function run(operation: Operation) {
   const context: Context = {
     operation,
     signal: controller.signal,
-    report(phase, runnerName) {
-      if (operation.phase === phase && !runnerName) return;
+    report(phase) {
+      if (operation.phase === phase) return;
       operation.phase = phase;
-      if (runnerName) operation.runnerName = runnerName;
       void save();
     },
   };
-  const done = cleaning
-    .then(() => {
+  const work = async () => {
+    await cleaning;
+    let parallelism: number | null;
+    do {
+      parallelism = operation.parallelism;
       controller.signal.throwIfAborted();
-      return execute(context);
-    })
-    .then(() => {
-      operations.delete(operation.id);
-    })
+      await execute(context);
+    } while (parallelism !== operation.parallelism);
+    operations.delete(operation.id);
+  };
+  const done = work()
     .catch((error: unknown) => {
-      const isCanceled = error instanceof Error && error.name === "AbortError";
       // a canceled operation can still fail to undo what it did
-      if (controller.signal.aborted && isCanceled) operations.delete(operation.id);
+      if (controller.signal.aborted && isAbort(error)) operations.delete(operation.id);
       else operation.error = describeError(error);
     })
     .finally(async () => {
@@ -102,12 +192,31 @@ function run(operation: Operation) {
   running.set(operation.id, { controller, done });
 }
 
-type NewOperation = Pick<Operation, "kind" | "gitHubUrl"> & Partial<Operation>;
+type NewOperation = Traits & Pick<Operation, "kind"> & Partial<Operation>;
 
-/** Starts an operation in the background. It goes on after a restart of SelfHostedAdmin. */
+/** Whether two operations are about the same runner. */
+function haveSameSubject(a: NewOperation, b: NewOperation) {
+  if (a.origin || b.origin) return a.origin === b.origin;
+  return (
+    toKey(a) === toKey(b) || Boolean(a.directories?.some((item) => b.directories?.includes(item)))
+  );
+}
+
+/** A runner that is taken over joins one of its address, whose instances must not be counted then. */
+const isMixedUp = (a: NewOperation, b: NewOperation) =>
+  Boolean(a.origin) !== Boolean(b.origin) &&
+  a.gitHubUrl.toLowerCase() === b.gitHubUrl.toLowerCase();
+
+/**
+ * Starts an operation in the background. It goes on after a restart of SelfHostedAdmin.
+ * A runner whose parallelism is being changed goes on to the new one.
+ */
 export async function startOperation(input: NewOperation): Promise<Operation> {
   for (const existing of operations.values()) {
-    if (!input.runnerId || input.runnerId !== existing.runnerId) continue;
+    if (!existing.error && isMixedUp(existing, input)) {
+      throw new ConflictError("Runners of this address are being changed already");
+    }
+    if (!haveSameSubject(existing, input)) continue;
     if (existing.error) {
       operations.delete(existing.id);
       continue;
@@ -118,18 +227,28 @@ export async function startOperation(input: NewOperation): Promise<Operation> {
       operations.delete(existing.id);
       return await startOperation(input);
     }
+    if (input.kind === OperationKind.Resize && existing.parallelism !== null) {
+      existing.kind = OperationKind.Resize;
+      existing.parallelism = input.parallelism ?? existing.parallelism;
+      const step = steps.get(existing.id);
+      if (step && !step.isNeeded(existing.parallelism)) step.controller.abort();
+      await save();
+      return existing;
+    }
     throw new ConflictError("The runner is being changed already");
   }
+  const { kind, gitHubUrl, customLabels, runnerGroupId } = input;
   const operation: Operation = {
     id: crypto.randomUUID(),
-    runnerId: null,
-    customLabels: null,
-    runnerGroupId: null,
-    peerId: null,
-    runnerName: null,
+    kind,
+    gitHubUrl,
+    customLabels,
+    runnerGroupId,
+    parallelism: input.parallelism ?? null,
+    directories: input.directories ?? null,
+    origin: input.origin ?? null,
     phase: OperationPhase.Checking,
     error: null,
-    ...input,
   };
   operations.set(operation.id, operation);
   await save();
@@ -154,6 +273,9 @@ export async function cancelOperation(id: string) {
 export async function retryOperation(id: string) {
   const operation = operations.get(id);
   if (!operation?.error) return false;
+  for (const other of operations.values()) {
+    if (!other.error && isMixedUp(other, operation)) return false;
+  }
   operation.error = null;
   cleanUp();
   run(operation);

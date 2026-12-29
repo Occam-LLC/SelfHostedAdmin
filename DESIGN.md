@@ -38,13 +38,34 @@ Runner state is polled every 3 seconds; job logs are streamed with server-sent e
 
 ## Managing runners
 
-A runner takes one job at a time. "N jobs in parallel" therefore means N runners that take the same jobs: same address, custom labels and runner group on GitHub. The user chooses the number when adding runners, and changes it by one with − and + on the screen of any of them. − names the runner that goes, never the one whose screen it is: a stopped one first, then an idle one, and the newest of those.
+**A runner on the screens is one unit with a parallelism.** GitHub's own runners take one job at a time, so a parallelism of 4 is 4 registrations on GitHub. The user set up one runner, and sees one. In the code, such a registration is an **instance**.
 
-- Runners live in `RUNNERS_DIR/<repository>-<number>`. A number is never reused, because it would mix up two histories. The directory is not hidden, as some build tools skip hidden directories.
-- A new runner gets the `PATH` and environment of the runner it was added next to, else of one with the same address, or else of a login shell. It counts as added once GitHub reports it online. When anything fails, everything done for it is undone.
-- Before a runner is removed or stopped, its job is waited for. GitHub's registration is deleted first, so that no new job arrives. When GitHub refuses for good, for example because the repository is gone, a runner can be deleted from this machine only.
+- Instances that take the same jobs make up a runner: same address, custom labels and runner group on GitHub. It does not matter how they got there, so those that existed before, or were taken over, join by themselves. Nothing else decides it, and nothing is stored about it but what GitHub last told of each instance.
+- Instances whose labels GitHub never told are not taken for ones without labels. Those of one address are shown together under the address until the labels are known, and their parallelism cannot be changed.
+- A runner is named after its labels, and its screen is `/runners/{label}`:
+
+| Case                                   | Name                     | Address              |
+| -------------------------------------- | ------------------------ | -------------------- |
+| one label                              | `ios`                    | `ios`                |
+| several labels                         | `docker, ios`            | `docker,ios`         |
+| only the labels every runner has       | `self-hosted`            | `self-hosted`        |
+| the same labels for another repository | `ios (web)`, `ios (api)` | `ios@web`, `ios@api` |
+| repositories of the same name          | `ios (a/web)`            | `ios@a.web`          |
+| only the runner group differs          | `ios (acme, group 5)`    | `ios@acme.group-5`   |
+| labels not known                       | `owner/web`              | `unknown@web`        |
+
+- An instance is shown as `#3`, the number its name on GitHub ends in. One without a number, or with one that another instance of the runner has or had in the last 30 days, is shown by its whole name, so that a number in an old job never means another instance. The screen of the runner has the names on GitHub.
+- Runners that are there get the short addresses first. An address from before still opens the runner, as long as it can mean only one.
+- Instances removed before their labels were kept belong to the only runner of their address, if there is just one.
+- − and + on the screen of the runner change its parallelism, down to 1. − removes a stopped instance first, then an idle one, and the newest of those. When all have a job, it waits for the first that ends. Pressing again while a change goes on only moves its goal. An instance GitHub was told to remove is marked, so that a restart finishes that one.
+- Start, stop, restart and delete are for all instances. Each waits for its own job only. A new instance of a runner that is stopped as a whole is stopped too.
+- An address and labels that a runner has already cannot be added again. Taking over runners and changing others of the same address exclude each other, because the ones taken over may join them.
+
+- Instances live in `RUNNERS_DIR/<repository>-<number>`. A number is never reused, because it would mix up two histories. The directory is not hidden, as some build tools skip hidden directories.
+- A new instance gets the `PATH` and environment of another one of its runner, else of one with the same address, or else of a login shell. It counts as added once GitHub reports it online. When anything fails, everything done for it is undone.
+- Before an instance is removed or stopped, its job is waited for. GitHub's registration is deleted first, so that no new job arrives. When GitHub refuses for good, for example because the repository is gone, a runner can be deleted from this machine only.
 - A stopped runner stays stopped after a login or reboot (`launchctl disable`).
-- The worker logs of a removed runner stay in `DATA_DIR/removed-runners` for 30 days, so its jobs stay visible.
+- The worker logs of a removed instance stay in `DATA_DIR/removed-runners` for 30 days, so its jobs stay visible, under the same runner.
 - Every change is an **operation** in `DATA_DIR/operations.json`. It goes on after a restart, and a failed one stays with its reason until it is retried or dismissed.
 - Taking over a runner that was set up by hand moves its directory and keeps its registration, name and labels. How far it has come is kept in that directory, so that a restart in the middle does not leave the runner stopped.
 - The keys of the GitHub Apps are in `DATA_DIR/github-apps.json` and the GitHub token is in `DATA_DIR/github.json`, both with mode 0600. No response, log or environment of a runner contains them. Jobs run as the same user, though, so a workflow can read the files.
@@ -66,19 +87,19 @@ The user presses one button, creates a GitHub App on GitHub's page and chooses i
 
 ## Screens
 
-A collapsible sidebar switches between the six sections and does nothing else. The runners section works like an open folder: one level below it is a link to each registered runner, those of one repository or organization together; their state is on the screens. Each screen answers one question.
+A collapsible sidebar switches between the six sections and does nothing else. The runners section works like an open folder: one level below it is a link to each runner, whatever its parallelism, those of one repository or organization together; their state is on the screens. Each screen answers one question.
 
-| Screen     | URL                  | Question                                              | Content                                                                                              |
-| ---------- | -------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Overview   | `/`                  | Is anything wrong, and what is running?               | alerts, running jobs, number of runners by state, last 24 hours                                      |
-| Jobs       | `/jobs`              | Which job ran when, and how did it end?               | every job, 25 to a page, filtered by period, result, runner and kind of job                          |
-| Job        | `/jobs/:jobId`       | Where is this job, and what happened?                 | steps, caches and log                                                                                |
-| Insights   | `/insights`          | Which kinds of job are slow or flaky?                 | statistics per kind of job, jobs over time and by hour                                               |
-| Runners    | `/runners`           | Which runners are there, and do they work?            | changes in progress, one line per runner filtered by state                                           |
-| New runner | `/runners/new`       | For what should this machine take jobs?               | address, labels, parallel jobs                                                                       |
-| Runner     | `/runners/:runnerId` | What is the state, setup and disk use of this runner? | registration, start / stop / restart / delete, parallel jobs, disk use by content, the 5 latest jobs |
-| Machine    | `/machine`           | Is the machine the bottleneck?                        | load, memory, disk, disk use per runner                                                              |
-| Settings   | `/settings`          | How is SelfHostedAdmin itself set up?                 | language, GitHub connection, version, update and restart                                             |
+| Screen     | URL                | Question                                              | Content                                                                                                                           |
+| ---------- | ------------------ | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Overview   | `/`                | Is anything wrong, and what is running?               | alerts, running jobs, the state of each runner, last 24 hours                                                                     |
+| Jobs       | `/jobs`            | Which job ran when, and how did it end?               | every job, 25 to a page, filtered by period, result, runner and kind of job                                                       |
+| Job        | `/jobs/:jobId`     | Where is this job, and what happened?                 | steps, caches and log                                                                                                             |
+| Insights   | `/insights`        | Which kinds of job are slow or flaky?                 | statistics per kind of job, jobs over time and by hour                                                                            |
+| Runners    | `/runners`         | Which runners are there, and do they work?            | changes in progress, one line per runner with its parallelism, state, running jobs, address and disk use, filtered by state       |
+| New runner | `/runners/new`     | For what should this machine take jobs?               | address, labels, parallel jobs                                                                                                    |
+| Runner     | `/runners/{label}` | What is the state, setup and disk use of this runner? | registration, start / stop / restart / delete, parallel jobs and which instance runs what, disk use by content, the 5 latest jobs |
+| Machine    | `/machine`         | Is the machine the bottleneck?                        | load, memory, disk, disk use per runner                                                                                           |
+| Settings   | `/settings`        | How is SelfHostedAdmin itself set up?                 | language, GitHub connection, version, update and restart                                                                          |
 
 Rules that keep the screens consistent:
 
@@ -86,9 +107,11 @@ Rules that keep the screens consistent:
 2. Elsewhere, a job or a runner is one line that links to its own screen.
 3. Only the job list shows every job, and it is always paged.
 4. A count links to a list with exactly that many rows.
-5. Runners are added from the runner list. A runner, and the number of runners like it, is changed only on its own screen.
+5. Runners are added from the runner list. A runner and its parallelism are changed only on its own screen.
 6. A change that is going on is one line with its phase, next to what it changes.
-7. Filters and the page are in the URL. From the second page on, `at` keeps the list as it was when it was opened.
+7. A runner is the same unit everywhere: in the sidebar, lists, filters, alerts, statistics and totals. One instance is named only where it matters which one it is: next to a job as `label / #3`, and on the screen of its runner.
+8. The state of a runner is the number of its instances in each state. It is in a state, for the filter too, when at least one of them is.
+9. Filters and the page are in the URL. From the second page on, `at` keeps the list as it was when it was opened.
 
 Job history is derived from the service `stdout.log` and joined with worker logs for the workflow and run.
 
@@ -108,7 +131,7 @@ Job history is derived from the service `stdout.log` and joined with worker logs
 
 - `_diag` is an internal, undocumented format. A runner update can break parsing, so each source must fail on its own without taking down the dashboard.
 - Steps still to come are not available: the worker log names a step only when it starts.
-- The labels next to a job are those its runner has now, not the ones the job asked for. They are kept with the runner, so they stay known without GitHub and after the runner is removed. The labels every runner has are left out; a runner with no other is shown as `self-hosted`.
+- The labels next to a job are those its runner has now, not the ones the job asked for. They are kept with each instance in `.selfhostedadmin-registration`, so they stay known without GitHub and after it is removed.
 - Queued jobs are not available.
 - Job history and log text start from when SelfHostedAdmin began recording, apart from what the runner's own logs still hold.
 - Credential files (`.credentials*`) are never read.

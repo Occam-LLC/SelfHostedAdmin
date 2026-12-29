@@ -1,7 +1,7 @@
-import { basename } from "node:path";
 import { createRoute, RouteHandler } from "@hono/zod-openapi";
 import { listManagedRunners } from "../repositories/managedRunners";
-import { StorageSchema } from "../schemas/storage";
+import { StorageItem, StorageSchema } from "../schemas/storage";
+import { listRunnerGroups } from "../services/runners/listRunnerGroups";
 import { measureStorage } from "../services/storage/measureStorage";
 
 // walking every file of a work folder is slow and competes with running jobs
@@ -23,23 +23,45 @@ export const getStorageRoute = createRoute({
 
 async function measureAll() {
   const directories = await listManagedRunners();
-  const items = (await Promise.all(directories.map(measureStorage))).flat();
-  const runnerIds = directories.map((directory) => basename(directory));
-  return { measuredAt: new Date().toISOString(), runnerIds, items };
+  const measured = await Promise.all(
+    directories.map(async (directory) => [directory, await measureStorage(directory)] as const),
+  );
+  return { measuredAt: new Date().toISOString(), byDirectory: new Map(measured) };
 }
 
 let latest: { startedAt: number; result: ReturnType<typeof measureAll> } | undefined;
 
-export const getStorageHandler: RouteHandler<typeof getStorageRoute> = async (c) => {
+async function measureOrReuse() {
   if (!latest || Date.now() - latest.startedAt > REUSE_MS) {
     latest = { startedAt: Date.now(), result: measureAll() };
   }
   const current = latest;
   try {
-    return c.json(await current.result, 200);
+    return await current.result;
   } catch (error) {
     // let the next request try again
     if (latest === current) latest = undefined;
     throw error;
   }
+}
+
+export const getStorageHandler: RouteHandler<typeof getStorageRoute> = async (c) => {
+  const [{ measuredAt, byDirectory }, runners] = await Promise.all([
+    measureOrReuse(),
+    listRunnerGroups(),
+  ]);
+  const runnerIds: string[] = [];
+  const items = runners.flatMap(({ id, instances }) => {
+    const measured = instances.flatMap(({ directory }) => byDirectory.get(directory) ?? []);
+    if (instances.some(({ directory }) => byDirectory.has(directory))) runnerIds.push(id);
+    // each instance has a work folder, and a repository has one in several of them
+    const sums = new Map<string, StorageItem>();
+    for (const { kind, name, sizeBytes } of measured) {
+      const key = `${kind} ${name}`;
+      const sum = sums.get(key) ?? { runnerId: id, kind, name, sizeBytes: 0 };
+      sums.set(key, { ...sum, sizeBytes: sum.sizeBytes + sizeBytes });
+    }
+    return [...sums.values()].sort((a, b) => b.sizeBytes - a.sizeBytes);
+  });
+  return c.json({ measuredAt, runnerIds, items }, 200);
 };

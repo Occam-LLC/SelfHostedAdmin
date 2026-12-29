@@ -12,8 +12,13 @@ export function readRegistered(gitHubUrl: string) {
   return runners;
 }
 
-/** Returns the labels the user chose, without the ones GitHub adds by itself. */
-export const customLabelsOf = ({ labels }: RegisteredRunner) =>
-  labels.filter((label) => label.type === "custom").map((label) => label.name);
+// the id of the group that every organization has
+const DEFAULT_GROUP = 1;
+
+/** Returns what the user chose: the labels GitHub does not add by itself, and the runner group. */
+export const traitsOf = ({ labels, runner_group_id }: RegisteredRunner) => ({
+  customLabels: labels.filter((label) => label.type === "custom").map((label) => label.name),
+  runnerGroupId: runner_group_id === DEFAULT_GROUP ? null : (runner_group_id ?? null),
+});
 
 export const forgetRegistered = () => cache.clear();

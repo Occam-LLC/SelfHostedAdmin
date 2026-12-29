@@ -17,7 +17,14 @@ beforeAll(async () => {
   const logs = join(home, "Library", "Logs", "svc");
   await mkdir(join(runner, "_diag"), { recursive: true });
   await mkdir(logs, { recursive: true });
-  await writeFile(join(runner, ".runner"), "{}");
+  await writeFile(
+    join(runner, ".runner"),
+    JSON.stringify({ agentId: 1, agentName: "mac-7", gitHubUrl: "https://github.com/owner/repo" }),
+  );
+  await writeFile(
+    join(runner, ".selfhostedadmin-registration"),
+    JSON.stringify({ customLabels: ["ios"], runnerGroupId: null }),
+  );
   await writeFile(join(runner, ".service"), join(home, "Library", "LaunchAgents", "svc.plist"));
 
   const startedAt = new Date(Math.floor((Date.now() - 60_000) / 1000) * 1000);
@@ -82,7 +89,8 @@ describe("GET /api/jobs/{jobId}", () => {
     const response = await api.request(`/api/jobs/${jobRecordId}`);
 
     expect(await response.json()).toMatchObject({
-      runnerId: "runner",
+      runnerId: "ios",
+      instance: { name: "mac-7", number: 7 },
       result: "UNKNOWN",
       steps: [{ name: "Test", result: "UNKNOWN", completedAt: null }],
       caches: [{ key: "npm-1", outcome: "HIT" }],

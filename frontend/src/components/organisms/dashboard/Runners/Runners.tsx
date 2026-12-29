@@ -7,12 +7,16 @@ import { ImportNotice, OperationList, useManagement } from "@components/organism
 import { RunnerTable } from "@components/organisms/runner";
 import { RunnerStatus } from "@generated/api";
 import { useI18n } from "@i18n";
+import { countInstances, STATUS_ORDER } from "@utils/instances";
 import { oneOf } from "@utils/oneOf";
 import { DataGate } from "../DataGate";
 
 const ALL = "";
 
-/** Which runners there are, and whether they work. The URL holds the chosen state. */
+/**
+ * Which runners there are, and whether they work. The URL holds the chosen state,
+ * which a runner is in when any part of its parallelism is.
+ */
 export function Runners() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
@@ -24,12 +28,12 @@ export function Runners() {
   );
   const options: { value: RunnerStatus | typeof ALL; label: string }[] = [
     { value: ALL, label: t.filter.anyStatus },
-    ...Object.values(RunnerStatus).map((value) => ({ value, label: t.runnerStatus[value] })),
+    ...STATUS_ORDER.map((value) => ({ value, label: t.runnerStatus[value] })),
   ];
   return (
     <DataGate>
       {({ runners }) => {
-        const matched = runners.filter((runner) => !status || runner.status === status);
+        const matched = runners.filter((runner) => !status || countInstances(runner, status) > 0);
         return (
           <>
             <Row wrap>

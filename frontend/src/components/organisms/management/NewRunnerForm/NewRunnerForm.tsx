@@ -7,23 +7,24 @@ import { Row } from "@components/atoms/Row";
 import { Stepper } from "@components/atoms/Stepper";
 import { Text } from "@components/atoms/Text";
 import { TextField } from "@components/atoms/TextField";
-import { useListAddresses } from "@generated/api";
+import { useListAddresses, useListRunners } from "@generated/api";
 import { useI18n } from "@i18n";
+import { ApiError } from "@configs/apiFetch";
+import { runnerHref } from "@utils/jobFilter";
+import { MAX_PARALLELISM } from "@utils/operations";
 import { ProblemText } from "../ProblemText";
 import { useManagement } from "../hooks/useManagement";
 
-// what the API accepts at once
-const MAX_COUNT = 10;
-
-/** Adds runners for a repository or an organization. */
+/** Adds a runner for a repository or an organization. */
 export function NewRunnerForm() {
   const { t } = useI18n();
   const [, navigate] = useLocation();
   const [address, setAddress] = useState("");
   const [labels, setLabels] = useState("");
-  const [count, setCount] = useState(1);
+  const [parallelism, setParallelism] = useState(1);
   const { management, failed, add } = useManagement();
   const isConnected = Boolean(management?.isConnected);
+  const runners = useListRunners();
   const addresses = useListAddresses({ query: { enabled: isConnected, retry: false } });
 
   if (!management) {
@@ -46,7 +47,15 @@ export function NewRunnerForm() {
     .replace(/\/$/, "");
   const customLabels = [...new Set(labels.split(/[\s,、]+/).filter(Boolean))];
   const isValid = /^[\w.-]+(\/[\w.-]+)?$/.test(path);
-  const data = { gitHubUrl: `https://github.com/${path}`, customLabels, count };
+  const labelKey = (items: string[]) =>
+    JSON.stringify(items.map((label) => label.toLowerCase()).sort());
+  const existing = runners.data?.data.runners.find(
+    (runner) =>
+      runner.gitHubUrl.toLowerCase() === `https://github.com/${path}`.toLowerCase() &&
+      runner.customLabels &&
+      labelKey(runner.customLabels) === labelKey(customLabels),
+  );
+  const data = { gitHubUrl: `https://github.com/${path}`, customLabels, parallelism };
   return (
     <Card>
       <form
@@ -84,16 +93,23 @@ export function NewRunnerForm() {
               {t.parallelism.heading}
             </Text>
             <Stepper
-              value={count}
+              value={parallelism}
               labels={t.parallelism}
-              onDecrease={count > 1 && (() => setCount(count - 1))}
-              onIncrease={count < MAX_COUNT && (() => setCount(count + 1))}
+              onDecrease={parallelism > 1 && (() => setParallelism(parallelism - 1))}
+              onIncrease={parallelism < MAX_PARALLELISM && (() => setParallelism(parallelism + 1))}
             />
             <Text size="sm" color="muted">
-              {t.newRunner.parallelismNote}
+              {t.parallelism.note}
             </Text>
           </Col>
-          <ProblemText error={add.error} />
+          {add.error instanceof ApiError && add.error.status === 409 ? (
+            <Row justify="start" wrap>
+              <Text size="sm">{t.newRunner.exists}</Text>
+              {existing && <Link href={runnerHref(existing.id)}>{existing.name}</Link>}
+            </Row>
+          ) : (
+            <ProblemText error={add.error} />
+          )}
           <Row justify="start">
             <Button type="submit" kind="primary" disabled={!isValid || add.isPending}>
               {t.newRunner.add}

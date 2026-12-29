@@ -52,7 +52,7 @@ export function JobDetail({ jobId }: JobDetailProps) {
           { label: t.table.repository, value: job.repository ?? "—" },
           {
             label: t.table.labelAndRunner,
-            value: <RunnerName runnerId={job.runnerId} runners={runners} removed={removed} />,
+            value: <RunnerName job={job} runners={runners} removed={removed} />,
           },
           { label: t.table.started, value: formatDateTime(Date.parse(job.startedAt), locale) },
           {

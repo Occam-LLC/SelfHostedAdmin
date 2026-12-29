@@ -44,12 +44,18 @@ export const en = {
     version: "Version",
     target: "Registered to",
     directory: "Directory",
+    labels: "Labels",
+    labelsUnknown: "Not confirmed on GitHub yet",
+    number: "No.",
+    gitHubName: "Name on GitHub",
     recentJobs: "Recent jobs",
     allJobs: "Show all",
   },
   operation: {
     heading: "Changes in progress",
-    add: (target: string) => `Adding a runner for ${target}`,
+    add: (runner: string, address: string) => `Adding ${runner} (${address})`,
+    resize: (runner: string, count: number) =>
+      `Changing the parallel jobs of ${runner} to ${count}`,
     kind: {
       DELETE: (runner: string) => `Deleting ${runner}`,
       FORGET: (runner: string) => `Deleting ${runner} from this machine only`,
@@ -64,7 +70,7 @@ export const en = {
       REGISTERING: "Registering on GitHub",
       STARTING: "Starting the service",
       CONNECTING: "Waiting for the connection to GitHub",
-      WAITING_FOR_JOB: "Waiting for the running job to finish",
+      WAITING_FOR_JOB: "Waiting for a running job to finish",
       STOPPING: "Stopping the service",
       REMOVING: "Removing the runner",
       MOVING: "Moving the runner",
@@ -84,7 +90,7 @@ export const en = {
     FAILED: "It could not be done",
   },
   takeOver: {
-    heading: (count: number) => `${count} runners are not managed yet`,
+    heading: "Some runners are not managed yet",
     start: "Take over",
     note: "Runners set up in a terminal show up here only. Taking them over keeps their name, labels and history, and waits for running jobs.",
   },
@@ -93,21 +99,21 @@ export const en = {
     stop: "Stop",
     restart: "Restart",
     delete: "Delete",
-    afterJob: "Done after the running job has finished",
+    afterJob: "Done after the running jobs have finished",
     connectToDelete: "Connect GitHub to delete it",
     forget: "Delete from this machine only",
     forgetNote:
       "GitHub did not let the runner be deleted. When its repository is gone, delete it from this machine only. If GitHub still lists it, it shows as offline there.",
-    confirm: (runner: string) => `Delete ${runner}? Its past jobs stay for 30 days.`,
-    last: "It is the last one for this address, so its jobs will no longer run on this machine.",
+    confirm: (runner: string, instances: string) =>
+      `Delete ${runner}? This removes ${instances} from GitHub and from this machine. Past jobs stay for 30 days.`,
   },
   parallelism: {
     heading: "Parallel jobs",
     decrease: "Fewer",
     increase: "More",
-    stopped: (count: number) => `${count} stopped`,
-    note: (labels: string) =>
-      `One runner takes one job at a time. This counts the runners with the same address and labels: ${labels}`,
+    note: "How many jobs this runner takes at the same time",
+    unknownLabels:
+      "GitHub did not tell the labels of this runner, so the number cannot be changed. Check that the connection covers its repository.",
     notConnected: "Connect GitHub to change it",
   },
   newRunner: {
@@ -117,7 +123,8 @@ export const en = {
     targetMissing: "Not in the list? Add the repository in the settings",
     labels: "Additional labels (optional)",
     labelsNote: "Separate them with commas. The OS and architecture are added by themselves.",
-    parallelismNote: "Adds this many runners. Each takes one job at a time.",
+    exists:
+      "There is already a runner with this address and these labels. Open it to change its parallel jobs.",
     notConnected: "Connect GitHub to add and remove runners.",
   },
   gitHub: {
@@ -212,12 +219,14 @@ export const en = {
     critical: "✕ Action needed",
     warning: "! Warning",
     stopped: (runner: string) => `${runner} is stopped`,
+    partlyStopped: (runner: string, stopped: number, total: number) =>
+      `${stopped} of ${total} of ${runner} are stopped`,
     slow: (job: string, usual: string) =>
       `${job} has run more than twice as long as usual (${usual})`,
     failures: (count: number) => `${count} failed in the last 24 hours`,
     disk: "Less than 10% of the disk is free",
-    change: "Adding or removing a runner failed",
-    unmanaged: (count: number) => `${count} runners are not managed by SelfHostedAdmin yet`,
+    change: "Changing a runner failed",
+    unmanaged: "Some runners are not managed yet",
   },
   stats: {
     heading: "Last 24 hours",

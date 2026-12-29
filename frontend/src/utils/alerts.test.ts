@@ -8,6 +8,7 @@ const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOStri
 const record = (result: JobResult, minutes: number) => ({
   id: null,
   runnerId: "a",
+  instance: { name: "mac-1", number: 1 },
   name: "test",
   result,
   startedAt: at(100),
@@ -18,13 +19,10 @@ const record = (result: JobResult, minutes: number) => ({
   caches: null,
 });
 
-const runner = (status: RunnerStatus, runningFor?: number) => ({
-  id: "a",
-  directory: "/a",
-  name: "a",
-  agentId: 1,
-  customLabels: [],
-  gitHubUrl: "https://github.com/o/r",
+const instance = (status: RunnerStatus, runningFor?: number, number = 1) => ({
+  directory: `/mac-${number}`,
+  name: `mac-${number}`,
+  number,
   version: null,
   hasHistory: true,
   firstJobAt: null,
@@ -46,6 +44,19 @@ const runner = (status: RunnerStatus, runningFor?: number) => ({
         },
 });
 
+const runnerOf = (...instances: ReturnType<typeof instance>[]) => ({
+  id: "a",
+  otherIds: ["a"],
+  name: "a",
+  gitHubUrl: "https://github.com/o/r",
+  customLabels: ["a"],
+  parallelism: instances.length,
+  instances,
+  removedInstances: [],
+});
+const runner = (status: RunnerStatus, runningFor?: number) =>
+  runnerOf(instance(status, runningFor));
+
 const disk = (used: number) => ({
   hostname: "h",
   cpuCount: 1,
@@ -66,6 +77,17 @@ test("reports a job that runs far longer than usual", () => {
 
   expect(findAlerts([runner(RunnerStatus.BUSY, 8)], history, undefined, now)).toEqual([]);
   expect(findAlerts([runner(RunnerStatus.BUSY, 11)], history, undefined, now)).toHaveLength(1);
+});
+
+test("names a runner once, however much of its parallelism is stopped", () => {
+  const partly = runnerOf(
+    instance(RunnerStatus.STOPPED, undefined, 1),
+    instance(RunnerStatus.BUSY, 1, 2),
+    instance(RunnerStatus.STOPPED, undefined, 3),
+  );
+  expect(findAlerts([partly], [], disk(50), now)).toMatchObject([
+    { kind: "STOPPED", runner: "a", stopped: 2, total: 3 },
+  ]);
 });
 
 test("opens what each alert is about", () => {
@@ -98,10 +120,8 @@ test("reports changes of runners that failed and runners that were not taken ove
     kind: "ADD" as const,
     gitHubUrl: "https://github.com/o/r",
     runnerId: null,
-    customLabels: [],
-    runnerGroupId: null,
-    peerId: null,
-    runnerName: null,
+    runnerName: "r",
+    parallelism: 1,
     phase: "CHECKING" as const,
     error: null,
   };

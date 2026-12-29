@@ -14,10 +14,20 @@ beforeAll(async () => {
   for (const name of ["_tool", "_actions", "_temp", "_PipelineMapping", "repo"]) {
     await mkdir(join(root, "a", "work", name), { recursive: true });
   }
+  // the second one of the same runner has the same repository
+  await mkdir(join(root, "b", "work", "repo"), { recursive: true });
   await mkdir(join(root, "never-ran"));
   await writeFile(join(root, "a", ".runner"), JSON.stringify({ ...config, workFolder: "work" }));
   await writeFile(join(root, "never-ran", ".runner"), JSON.stringify(config));
+  await writeFile(join(root, "b", ".runner"), JSON.stringify({ ...config, workFolder: "work" }));
+  for (const [name, customLabels] of Object.entries({ a: ["a"], b: ["a"], "never-ran": ["x"] })) {
+    await writeFile(
+      join(root, name, ".selfhostedadmin-registration"),
+      JSON.stringify({ customLabels, runnerGroupId: null }),
+    );
+  }
   vi.stubEnv("RUNNERS_DIR", root);
+  vi.stubEnv("DATA_DIR", join(root, ".data"));
 });
 
 afterAll(async () => {
@@ -44,9 +54,9 @@ describe("GET /api/storage", () => {
     await api.request("/api/storage");
 
     // measured, with nothing in it
-    expect(body.runnerIds).toContain("never-ran");
+    expect(body.runnerIds).toEqual(["a", "x"]);
     expect(body.items).toEqual([
-      { runnerId: "a", kind: "WORKSPACE", name: "repo", sizeBytes: 9 },
+      { runnerId: "a", kind: "WORKSPACE", name: "repo", sizeBytes: 18 },
       { runnerId: "a", kind: "TOOLS", name: null, sizeBytes: 5 },
       { runnerId: "a", kind: "OTHER", name: null, sizeBytes: 4 },
       { runnerId: "a", kind: "ACTIONS", name: null, sizeBytes: 2 },

@@ -4,38 +4,40 @@ import { Button } from "@components/atoms/Button";
 import { Col } from "@components/atoms/Col";
 import { Row } from "@components/atoms/Row";
 import { Text } from "@components/atoms/Text";
-import { Runner, RunnerAction, RunnerStatus, useListRunners } from "@generated/api";
+import { Runner, RunnerAction, RunnerStatus } from "@generated/api";
 import { useI18n } from "@i18n";
+import { countInstances, instanceLabel } from "@utils/instances";
 import { isOccupied } from "@utils/operations";
 import { OperationLine } from "../OperationLine";
 import { ProblemText } from "../ProblemText";
 import { useManagement } from "../hooks/useManagement";
 
-/** Starts, stops, restarts and deletes one runner. */
+/** Starts, stops, restarts and deletes a runner with everything that belongs to it. */
 export function RunnerActions({ runner }: { runner: Runner }) {
   const { t } = useI18n();
   const [, navigate] = useLocation();
   const [isDeleting, setDeleting] = useState(false);
   const { management, change } = useManagement();
-  const runners = useListRunners().data?.data.runners;
   if (!management) return null;
   const { operations, isConnected } = management;
-  const own = operations.filter(({ runnerId }) => runnerId === runner.id);
+  // the changes of the parallelism are shown next to it
+  const own = operations.filter(
+    ({ runnerId, parallelism }) => runnerId === runner.id && parallelism === null,
+  );
+  const stopped = countInstances(runner, RunnerStatus.STOPPED);
   const isLocked = isOccupied(operations, runner) || change.isPending;
   const couldNotDelete = own.some(({ kind, error }) => kind === "DELETE" && error);
-  const isLast = runners?.every(
-    ({ id, gitHubUrl }) => id === runner.id || gitHubUrl !== runner.gitHubUrl,
-  );
   const run = (kind: RunnerAction, onSuccess?: () => void) =>
     change.mutate({ runnerId: runner.id, data: { kind } }, { onSuccess });
   return (
     <Col gap="md">
       <Row justify="start" wrap>
-        {runner.status === RunnerStatus.STOPPED ? (
+        {stopped > 0 && (
           <Button kind="primary" disabled={isLocked} onClick={() => run(RunnerAction.START)}>
             {t.action.start}
           </Button>
-        ) : (
+        )}
+        {stopped < runner.instances.length && (
           <>
             <Button disabled={isLocked} onClick={() => run(RunnerAction.STOP)}>
               {t.action.stop}
@@ -52,7 +54,7 @@ export function RunnerActions({ runner }: { runner: Runner }) {
         >
           {t.action.delete}
         </Button>
-        {runner.status === RunnerStatus.BUSY && (
+        {countInstances(runner, RunnerStatus.BUSY) > 0 && (
           <Text size="sm" color="muted">
             {t.action.afterJob}
           </Text>
@@ -66,7 +68,7 @@ export function RunnerActions({ runner }: { runner: Runner }) {
       {isDeleting && (
         <Row wrap>
           <Text size="sm">
-            {[t.action.confirm(runner.name), isLast && t.action.last].filter(Boolean).join(" ")}
+            {t.action.confirm(runner.name, runner.instances.map(instanceLabel).join(", "))}
           </Text>
           <Row>
             <Button

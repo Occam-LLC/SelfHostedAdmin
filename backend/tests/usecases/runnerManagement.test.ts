@@ -12,7 +12,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { startFakeGitHub, writeRunnerFiles } from "../support/fakeGitHub";
 
@@ -24,6 +24,10 @@ const disk = vi.hoisted(() => ({ used: 50 }));
 
 let home: string;
 let gitHub: Awaited<ReturnType<typeof startFakeGitHub>>;
+type Runner = {
+  id: string;
+  instances: { directory: string; name: string; status: string }[];
+};
 type Operation = { id: string; phase: string; error: { code: string } | null };
 
 const load = async () => ({
@@ -46,15 +50,19 @@ const read = async () =>
     operations: Operation[];
     unmanaged: { directory: string }[];
   };
-const add = (customLabels: string[] = [], count = 1) =>
-  call("POST", "/api/runners", { gitHubUrl: "owner/repo", customLabels, count });
+const add = (customLabels: string[] = [], parallelism = 1) =>
+  call("POST", "/api/runners", { gitHubUrl: "owner/repo", customLabels, parallelism });
 const settle = async () => (await load()).settleOperations();
 const directoryOf = (id: string) => join(home, "runners", id);
 const listRunners = async () =>
   (await (await call("GET", "/api/runners")).json()) as {
-    runners: { id: string; status: string; customLabels: string[] | null }[];
-    removed: { id: string }[];
+    runners: Runner[];
+    removed: { id: string; removedInstances: { name: string }[] }[];
   };
+
+/** The first instance of each runner, which is the only one in most tests. */
+const listInstances = async () =>
+  (await listRunners()).runners.map(({ id, instances }) => ({ ...instances[0]!, id }));
 
 /** Starts a stand-in for the process that runs a job. */
 function startJob(directory: string) {
@@ -120,19 +128,24 @@ describe("managing runners", { timeout: 30_000 }, () => {
     expect((await read()).isConnected).toBe(true);
   });
 
-  it("adds as many runners as asked for, and several to one repository", async () => {
+  it("adds runners at the same time, each with its parallelism", async () => {
     const answers = await Promise.all([add(["ios"], 2), add()]);
     expect(answers.map(({ status }) => status)).toEqual([202, 202]);
-    expect((await add([], 0)).status).toBe(400);
-    expect((await add([], 11)).status).toBe(400);
+    // the first of them is still being installed
+    expect((await add(["ios"])).status).toBe(409);
+    expect((await add(["other"], 0)).status).toBe(400);
+    expect((await add(["other"], 21)).status).toBe(400);
     await settle();
 
     expect((await read()).operations).toEqual([]);
     const { runners } = await listRunners();
-    expect(runners.map(({ status }) => status)).toEqual(["IDLE", "IDLE", "IDLE"]);
+    expect(runners.map(({ id, instances }) => [id, instances.map(({ status }) => status)])).toEqual(
+      [
+        ["ios", ["IDLE", "IDLE"]],
+        ["self-hosted", ["IDLE"]],
+      ],
+    );
     expect(new Set(gitHub.state.runners.map(({ name }) => name)).size).toBe(3);
-    const labels = gitHub.state.runners.map((runner) => runner.labels.map(({ name }) => name));
-    expect(labels.filter((names) => names.includes("ios"))).toHaveLength(2);
   });
 
   it("changes no runner when it starts", async () => {
@@ -141,11 +154,11 @@ describe("managing runners", { timeout: 30_000 }, () => {
       id: "finished",
       kind: "ADD",
       gitHubUrl: "https://github.com/owner/repo",
-      runnerId: before.runners[0]!.id,
-      customLabels: [],
+      customLabels: ["ios"],
       runnerGroupId: null,
-      peerId: null,
-      runnerName: null,
+      parallelism: 2,
+      directories: null,
+      origin: null,
       phase: "CONNECTING",
       error: null,
     };
@@ -161,96 +174,77 @@ describe("managing runners", { timeout: 30_000 }, () => {
     expect(gitHub.state.runners).toHaveLength(3);
   });
 
-  it("stops, starts and restarts a runner", async () => {
-    const id = (await listRunners()).runners[0]!.id;
+  it("stops, starts and restarts a runner as a whole", async () => {
     const change = async (kind: string) => {
-      expect((await call("POST", `/api/runners/${id}/operations`, { kind })).status).toBe(202);
+      expect((await call("POST", "/api/runners/ios/operations", { kind })).status).toBe(202);
       await settle();
-      return (await listRunners()).runners.find((runner) => runner.id === id)?.status;
+      const runner = (await listRunners()).runners.find(({ id }) => id === "ios")!;
+      return runner.instances.map(({ status }) => status);
     };
-    expect(await change("STOP")).toBe("STOPPED");
-    expect(await change("START")).toBe("IDLE");
-    const pid = await readFile(join(directoryOf(id), "pid"), "utf8");
-    expect(await change("RESTART")).toBe("IDLE");
-    expect(await readFile(join(directoryOf(id), "pid"), "utf8")).not.toBe(pid);
+    const { directory } = (await listInstances())[0]!;
+    expect(await change("STOP")).toEqual(["STOPPED", "STOPPED"]);
+    expect(await change("START")).toEqual(["IDLE", "IDLE"]);
+    const pid = await readFile(join(directory, "pid"), "utf8");
+    expect(await change("RESTART")).toEqual(["IDLE", "IDLE"]);
+    expect(await readFile(join(directory, "pid"), "utf8")).not.toBe(pid);
     expect((await call("POST", "/api/runners/none/operations", { kind: "STOP" })).status).toBe(404);
   });
 
   it("keeps the job records of a runner it deletes", async () => {
-    const id = (await listRunners()).runners[0]!.id;
-    const diag = join(directoryOf(id), "_diag");
+    const { directory, name } = (await listInstances())[1]!;
+    const diag = join(directory, "_diag");
     await mkdir(diag);
     await writeFile(join(diag, "Worker_20260101-000000-utc.log"), "kept");
-    const readLabels = async () => (await listRunners()).runners[0]!.customLabels;
-    await vi.waitFor(async () => expect(await readLabels()).toBeInstanceOf(Array));
-    const customLabels = await readLabels();
-    await call("POST", `/api/runners/${id}/operations`, { kind: "DELETE" });
+    await call("POST", "/api/runners/self-hosted/operations", { kind: "DELETE" });
     await settle();
 
-    expect(existsSync(directoryOf(id))).toBe(false);
-    expect((await listRunners()).removed).toMatchObject([{ id, customLabels }]);
-    const kept = join(home, "data/removed-runners", id, "_diag/Worker_20260101-000000-utc.log");
-    expect(await readFile(kept, "utf8")).toBe("kept");
+    expect(existsSync(directory)).toBe(false);
+    expect((await listRunners()).removed).toMatchObject([
+      { id: "self-hosted", removedInstances: [{ name }] },
+    ]);
+    const kept = join(home, "data/removed-runners", basename(directory), "_diag");
+    expect(await readFile(join(kept, "Worker_20260101-000000-utc.log"), "utf8")).toBe("kept");
   });
 
-  it("waits for the job of a runner before it deletes the runner", async () => {
-    const id = (await listRunners()).runners[0]!.id;
-    const job = startJob(directoryOf(id));
+  it("waits for a job before it stops what runs it, and can be canceled", async () => {
+    const { directory } = (await listInstances())[0]!;
+    const job = startJob(directory);
+    await vi.waitFor(async () => expect((await listInstances())[0]?.status).toBe("BUSY"));
+    await call("POST", "/api/runners/ios/operations", { kind: "STOP" });
+    // the other one has no job to wait for
     await vi.waitFor(async () =>
-      expect((await listRunners()).runners.find((item) => item.id === id)?.status).toBe("BUSY"),
+      expect((await listRunners()).runners[0]!.instances.map(({ status }) => status)).toEqual([
+        "BUSY",
+        "STOPPED",
+      ]),
     );
-    await call("POST", `/api/runners/${id}/operations`, { kind: "DELETE" });
     await waitForPhase("WAITING_FOR_JOB");
-    expect(existsSync(directoryOf(id))).toBe(true);
-    const second = await call("POST", `/api/runners/${id}/operations`, { kind: "STOP" });
+    const second = await call("POST", "/api/runners/ios/operations", { kind: "DELETE" });
     expect(second.status).toBe(409);
+    // another runner does not have to wait
+    await add();
+    await vi.waitFor(async () => expect((await listRunners()).runners).toHaveLength(2), 10_000);
 
-    job.kill();
-    await settle();
-    expect(existsSync(directoryOf(id))).toBe(false);
-    expect(gitHub.state.runners).toHaveLength(1);
-  });
-
-  it("can be canceled while it waits", async () => {
-    const id = (await listRunners()).runners[0]!.id;
-    const job = startJob(directoryOf(id));
-    await vi.waitFor(async () =>
-      expect((await listRunners()).runners[0]).toMatchObject({ status: "BUSY" }),
-    );
-    await call("POST", `/api/runners/${id}/operations`, { kind: "STOP" });
-    await waitForPhase("WAITING_FOR_JOB");
     const [operation] = (await read()).operations;
     expect((await call("DELETE", `/api/operations/${operation!.id}`)).status).toBe(204);
     await settle();
+    expect(job.exitCode).toBeNull();
     job.kill();
-
     expect((await read()).operations).toEqual([]);
     expect((await call("DELETE", `/api/operations/${operation!.id}`)).status).toBe(404);
-  });
-
-  it("adds a runner while another one waits for its job", async () => {
-    const id = (await listRunners()).runners[0]!.id;
-    const job = startJob(directoryOf(id));
-    await call("POST", `/api/runners/${id}/operations`, { kind: "STOP" });
-    await waitForPhase("WAITING_FOR_JOB");
-    const [waiting] = (await read()).operations;
-    await add();
-    await vi.waitFor(async () => expect((await listRunners()).runners).toHaveLength(2), 10_000);
-    expect(job.exitCode).toBeNull();
-    await call("DELETE", `/api/operations/${waiting!.id}`);
+    await call("POST", "/api/runners/ios/operations", { kind: "START" });
     await settle();
-    job.kill();
   });
 
   it("leaves nothing behind when a runner cannot be added, and can try again", async () => {
     const checksum = gitHub.state.checksum;
     gitHub.state.checksum = "wrong";
     await rm(join(home, "data/downloads"), { recursive: true });
-    await add();
+    await add(["one"]);
     await settle();
     const [failed] = (await read()).operations;
     expect(failed).toMatchObject({ phase: "DOWNLOADING", error: { code: "FAILED" } });
-    expect(await readdir(join(home, "runners"))).toHaveLength(2);
+    expect(await readdir(join(home, "runners"))).toHaveLength(3);
 
     gitHub.state.checksum = checksum;
     disk.used = 95;
@@ -262,13 +256,13 @@ describe("managing runners", { timeout: 30_000 }, () => {
     await call("POST", `/api/operations/${failed!.id}/retry`);
     await settle();
     expect((await read()).operations).toEqual([]);
-    expect(await readdir(join(home, "runners"))).toHaveLength(3);
+    expect(await readdir(join(home, "runners"))).toHaveLength(4);
     expect((await call("POST", `/api/operations/${failed!.id}/retry`)).status).toBe(404);
   });
 
   it("undoes a registration when the runner never connects", async () => {
     gitHub.state.online = false;
-    await add();
+    await add(["two"]);
     await waitForPhase("CONNECTING");
     const [operation] = (await read()).operations;
     expect((await listRunners()).runners).toHaveLength(3);
@@ -276,8 +270,10 @@ describe("managing runners", { timeout: 30_000 }, () => {
     await settle();
     gitHub.state.online = true;
 
-    expect(gitHub.state.runners).toHaveLength(3);
-    expect(await readdir(join(home, "runners"))).toHaveLength(3);
+    expect(gitHub.state.runners).toHaveLength(4);
+    expect(await readdir(join(home, "runners"))).toHaveLength(4);
+    // nobody has seen it, so it is not one that was removed
+    expect((await listRunners()).removed).toEqual([]);
   });
 
   it("cleans up a half installed runner after a restart", async () => {
@@ -316,9 +312,8 @@ describe("managing runners", { timeout: 30_000 }, () => {
 
     const { unmanaged, operations } = await read();
     expect({ unmanaged, operations }).toEqual({ unmanaged: [], operations: [] });
-    expect((await listRunners()).runners[0]).toMatchObject({
-      id: "actions-runner",
-      status: "IDLE",
+    expect((await listRunners()).runners.find((runner) => runner.id === "old")).toMatchObject({
+      instances: [{ name: "by-hand", number: null, status: "IDLE" }],
     });
     expect(await readdir(join(directoryOf("actions-runner"), "_work"))).toEqual(["repo"]);
   });
@@ -335,17 +330,16 @@ describe("managing runners", { timeout: 30_000 }, () => {
     );
     const { startOperation } = await load();
     const gitHubUrl = "https://github.com/owner/repo";
-    await startOperation({ kind: "IMPORT", gitHubUrl, runnerId: origin });
+    const traits = { gitHubUrl, customLabels: null, runnerGroupId: null };
+    await startOperation({ kind: "IMPORT", ...traits, origin });
     await settle();
 
-    const { runners } = await listRunners();
-    expect(runners.find(({ id }) => id === "actions-runner")?.status).toBe("IDLE");
+    expect((await listInstances()).find(({ id }) => id === "old")?.status).toBe("IDLE");
     expect(await readdir(directory)).not.toContain(".selfhostedadmin-takeover");
   });
 
   it("can delete a runner that GitHub does not let go from this machine only", async () => {
-    const change = (kind: string) =>
-      call("POST", "/api/runners/actions-runner/operations", { kind });
+    const change = (kind: string) => call("POST", "/api/runners/old/operations", { kind });
     gitHub.state.failure = 404;
     await change("DELETE");
     await settle();
@@ -361,7 +355,7 @@ describe("managing runners", { timeout: 30_000 }, () => {
 
   it("stops a new runner it cannot unregister, and removes it later", async () => {
     gitHub.state.online = false;
-    await add();
+    await add(["three"]);
     await waitForPhase("CONNECTING");
     const [operation] = (await read()).operations;
     gitHub.state.failure = 500;
@@ -382,12 +376,12 @@ describe("managing runners", { timeout: 30_000 }, () => {
 
   it("can add a runner right after a cancel", async () => {
     gitHub.state.online = false;
-    await add();
+    await add(["three"]);
     await waitForPhase("CONNECTING");
     const [operation] = (await read()).operations;
     gitHub.state.online = true;
     await call("DELETE", `/api/operations/${operation!.id}`);
-    const next = (await (await add()).json()) as Operation;
+    const next = (await (await add(["three"])).json()) as Operation;
     expect(next.id).not.toBe(operation!.id);
     await settle();
     expect((await listRunners()).runners).toHaveLength(4);
@@ -407,6 +401,14 @@ describe("managing runners", { timeout: 30_000 }, () => {
     const { startService } = await import("../../src/gateways/runnerPrograms");
     await startService(byHand);
     await writeFile(join(byHand, "refuse-start"), "");
+    // it would join a runner whose number is just being changed
+    gitHub.state.online = false;
+    await add(["four"]);
+    expect((await call("POST", "/api/runners/import")).status).toBe(409);
+    const [adding] = (await read()).operations;
+    await call("DELETE", `/api/operations/${adding!.id}`);
+    await settle();
+    gitHub.state.online = true;
     await call("POST", "/api/runners/import");
     await settle();
 

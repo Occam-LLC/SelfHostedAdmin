@@ -6,6 +6,7 @@ import {
   RunnerStatus,
   System,
 } from "@generated/api";
+import { countInstances } from "./instances";
 import { filterJobs, jobHref, jobsHref, runnerHref } from "./jobFilter";
 import { Period, usualDuration } from "./jobStats";
 
@@ -20,12 +21,12 @@ export const AlertKind = {
 
 /** What is wrong, with the values its message needs. */
 export type Alert = { key: string; severity: Severity; href: string } & (
-  | { kind: typeof AlertKind.Stopped; runner: string }
+  | { kind: typeof AlertKind.Stopped; runner: string; stopped: number; total: number }
   | { kind: typeof AlertKind.Slow; job: string; usualMs: number }
   | { kind: typeof AlertKind.Failures; count: number }
   | { kind: typeof AlertKind.Disk }
   | { kind: typeof AlertKind.Change }
-  | { kind: typeof AlertKind.Unmanaged; count: number }
+  | { kind: typeof AlertKind.Unmanaged }
 );
 
 export const Severity = { Critical: "CRITICAL", Warning: "WARNING" } as const;
@@ -66,34 +67,37 @@ export function findAlerts(
       severity: Severity.Critical,
       href: "/runners",
       kind: AlertKind.Unmanaged,
-      count: management.unmanaged.length,
     });
   }
 
   for (const runner of runners) {
     const href = runnerHref(runner.id);
-    if (runner.status === RunnerStatus.STOPPED) {
+    const stopped = countInstances(runner, RunnerStatus.STOPPED);
+    if (stopped > 0) {
       alerts.push({
         key: runner.id,
         severity: Severity.Critical,
         href,
         kind: AlertKind.Stopped,
         runner: runner.name,
+        stopped,
+        total: runner.instances.length,
       });
     }
-    const job = runner.currentJob;
-    if (!job) continue;
-    const usualMs = usualDuration(jobs, job, now);
-    const elapsed = now - Date.parse(job.startedAt);
-    if (usualMs !== null && elapsed > usualMs * 2 && elapsed > usualMs + SLOW_MARGIN_MS) {
-      alerts.push({
-        key: `slow ${runner.id}`,
-        severity: Severity.Warning,
-        href: job.id ? jobHref(job.id) : href,
-        kind: AlertKind.Slow,
-        job: `${job.workflow} / ${job.name}`,
-        usualMs,
-      });
+    for (const { directory, currentJob: job } of runner.instances) {
+      if (!job) continue;
+      const usualMs = usualDuration(jobs, job, now);
+      const elapsed = now - Date.parse(job.startedAt);
+      if (usualMs !== null && elapsed > usualMs * 2 && elapsed > usualMs + SLOW_MARGIN_MS) {
+        alerts.push({
+          key: `slow ${directory}`,
+          severity: Severity.Warning,
+          href: job.id ? jobHref(job.id) : href,
+          kind: AlertKind.Slow,
+          job: `${job.workflow} / ${job.name}`,
+          usualMs,
+        });
+      }
     }
   }
   const failures = { period: Period.Day, result: JobResult.FAILED };

@@ -8,6 +8,7 @@ import {
   lastChange,
   pickJobs,
   readFilter,
+  runnerHref,
   writeFilter,
 } from "./jobFilter";
 import { Period } from "./jobStats";
@@ -17,6 +18,7 @@ const now = Date.parse("2026-01-10T12:00:00Z");
 const job = (hoursAgo: number, changes: Partial<JobRecord> = {}): JobRecord => ({
   id: null,
   runnerId: "a",
+  instance: { name: "a-1", number: 1 },
   name: "test",
   result: JobResult.SUCCEEDED,
   startedAt: new Date(now - hoursAgo * 3_600_000).toISOString(),
@@ -76,6 +78,7 @@ test("keeps a later page as it was, whatever starts or ends meanwhile", () => {
   const record = (startedAt: string, completedAt: string | null, result: JobResult) => ({
     id: null,
     runnerId: "r",
+    instance: { name: "r-1", number: 1 },
     name: "build",
     result,
     startedAt,
@@ -106,4 +109,14 @@ test("finds the jobs of an opened list again, whatever has become of them", () =
   expect(pickJobs([job(0), cutOff, older], keys)).toEqual([cutOff, older]);
   // the oldest jobs leave the history
   expect(pickJobs([cutOff], keys)).toEqual([cutOff]);
+});
+
+test("tells apart the jobs a runner started at the same time", () => {
+  const first = job(1);
+  const second = job(1, { instance: { name: "a-2", number: 2 } });
+  expect(pickJobs([first, second], [second, first].map(jobKey))).toEqual([second, first]);
+});
+
+test("keeps the address of a runner readable", () => {
+  expect(runnerHref("docker,16gb@web")).toBe("/runners/docker,16gb@web");
 });

@@ -45,12 +45,17 @@ export const ko: Dictionary = {
     version: "버전",
     target: "등록 대상",
     directory: "디렉터리",
+    labels: "레이블",
+    labelsUnknown: "GitHub에서 확인되지 않았습니다",
+    number: "번호",
+    gitHubName: "GitHub의 이름",
     recentJobs: "최근 작업",
     allJobs: "모두 보기",
   },
   operation: {
     heading: "변경 중",
-    add: (target) => `${target} 러너 추가`,
+    add: (runner, address) => `${runner}(${address}) 추가`,
+    resize: (runner, count) => `${runner}의 병렬 수를 ${count}(으)로 변경`,
     kind: {
       DELETE: (runner) => `${runner} 삭제`,
       FORGET: (runner) => `이 머신에서만 ${runner} 삭제`,
@@ -85,7 +90,7 @@ export const ko: Dictionary = {
     FAILED: "실행하지 못했습니다",
   },
   takeOver: {
-    heading: (count) => `아직 관리되지 않는 러너가 ${count}대 있습니다`,
+    heading: "아직 관리되지 않는 러너가 있습니다",
     start: "가져오기",
     note: "직접 설치한 러너는 가져오기 전까지 다른 화면에 나타나지 않습니다. 이름, 레이블, 기록은 그대로 유지되며 실행 중인 작업은 끝날 때까지 기다립니다.",
   },
@@ -99,16 +104,16 @@ export const ko: Dictionary = {
     forget: "이 머신에서만 삭제",
     forgetNote:
       "GitHub에서 러너를 삭제하지 못했습니다. 저장소가 이미 없다면 이 머신에서만 삭제할 수 있습니다. GitHub에 등록이 남아 있으면 오프라인으로 표시됩니다.",
-    confirm: (runner) => `${runner}을(를) 삭제할까요? 지난 작업은 30일 동안 남습니다.`,
-    last: "이 등록 대상의 마지막 러너이므로 해당 작업은 더 이상 이 컴퓨터에서 실행되지 않습니다.",
+    confirm: (runner, instances) =>
+      `${runner}을(를) 삭제할까요? ${instances}이(가) GitHub와 이 머신에서 모두 삭제됩니다. 지난 작업은 30일 동안 남습니다.`,
   },
   parallelism: {
     heading: "병렬 수",
     decrease: "줄이기",
     increase: "늘리기",
-    stopped: (count) => `그중 ${count}대 중지됨`,
-    note: (labels) =>
-      `러너 한 대는 한 번에 작업 하나만 실행합니다. 등록 대상과 레이블(${labels})이 같은 러너의 수입니다.`,
+    note: "이 러너가 동시에 실행할 수 있는 작업 수입니다.",
+    unknownLabels:
+      "GitHub에서 이 러너의 레이블을 확인할 수 없어 변경할 수 없습니다. 연결에 해당 저장소가 포함되어 있는지 확인하세요.",
     notConnected: "변경하려면 GitHub에 연결하세요",
   },
   newRunner: {
@@ -118,7 +123,8 @@ export const ko: Dictionary = {
     targetMissing: "목록에 없으면 설정에서 저장소를 추가하세요",
     labels: "추가 레이블(선택)",
     labelsNote: "쉼표로 구분합니다. OS와 아키텍처 레이블은 자동으로 붙습니다.",
-    parallelismNote: "이 수만큼 러너를 추가합니다. 러너 한 대는 한 번에 작업 하나만 실행합니다.",
+    exists:
+      "이 등록 대상과 레이블의 러너가 이미 있습니다. 병렬 수는 해당 러너 화면에서 바꿀 수 있습니다.",
     notConnected: "GitHub에 연결하면 러너를 추가하고 삭제할 수 있습니다.",
   },
   gitHub: {
@@ -213,11 +219,13 @@ export const ko: Dictionary = {
     critical: "✕ 조치 필요",
     warning: "! 주의",
     stopped: (runner) => `${runner} 러너가 중지되었습니다`,
+    partlyStopped: (runner, stopped, total) =>
+      `${runner}의 병렬 수 ${total} 중 ${stopped}이(가) 중지되었습니다`,
     slow: (job, usual) => `${job} 작업이 평소(${usual})의 2배를 넘겨 실행 중입니다`,
     failures: (count) => `최근 24시간 동안 ${count}건 실패했습니다`,
     disk: "디스크 여유 공간이 10% 미만입니다",
-    change: "러너 추가 또는 삭제에 실패했습니다",
-    unmanaged: (count) => `아직 관리되지 않는 러너가 ${count}대 있습니다`,
+    change: "러너 변경에 실패했습니다",
+    unmanaged: "아직 관리되지 않는 러너가 있습니다",
   },
   stats: {
     heading: "최근 24시간",

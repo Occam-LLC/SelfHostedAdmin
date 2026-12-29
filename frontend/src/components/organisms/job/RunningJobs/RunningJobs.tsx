@@ -22,7 +22,11 @@ interface RunningJobsProps {
 /** What each of the given runners is running, one line per job. */
 export function RunningJobs({ runners, jobs, now }: RunningJobsProps) {
   const { t } = useI18n();
-  const busy = runners.filter((runner) => runner.status === RunnerStatus.BUSY);
+  const busy = runners.flatMap(({ id, instances }) =>
+    instances
+      .filter(({ status }) => status === RunnerStatus.BUSY)
+      .map((instance) => ({ runnerId: id, instance })),
+  );
   return (
     <Card>
       <Col gap="md">
@@ -40,15 +44,16 @@ export function RunningJobs({ runners, jobs, now }: RunningJobsProps) {
               </tr>
             </thead>
             <tbody>
-              {busy.map(({ id, currentJob: job }) => {
+              {busy.map(({ runnerId, instance }) => {
+                const job = instance.currentJob;
                 // the runner has not logged yet what it is starting
                 const title = job ? `${job.workflow} / ${job.name}` : t.running.preparing;
                 const href = job?.id ? jobHref(job.id) : null;
                 return (
-                  <LinkRow key={id} href={href}>
+                  <LinkRow key={instance.directory} href={href}>
                     <td>{href ? <Link href={href}>{title}</Link> : title}</td>
                     <td>
-                      <RunnerName runnerId={id} runners={busy} removed={[]} />
+                      <RunnerName job={{ runnerId, instance }} runners={runners} removed={[]} />
                     </td>
                     <td>{job?.currentStep ?? "—"}</td>
                     <td>{job ? formatElapsed(Date.parse(job.startedAt), now) : "—"}</td>

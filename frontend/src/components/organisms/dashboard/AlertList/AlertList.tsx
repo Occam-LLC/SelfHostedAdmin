@@ -61,7 +61,9 @@ export function AlertList({ runners, jobs, now }: AlertListProps) {
 function describe(alert: Alert, t: Dictionary) {
   switch (alert.kind) {
     case AlertKind.Stopped:
-      return t.alerts.stopped(alert.runner);
+      return alert.stopped === alert.total
+        ? t.alerts.stopped(alert.runner)
+        : t.alerts.partlyStopped(alert.runner, alert.stopped, alert.total);
     case AlertKind.Slow:
       return t.alerts.slow(alert.job, formatDuration(alert.usualMs, t.duration));
     case AlertKind.Failures:
@@ -71,6 +73,6 @@ function describe(alert: Alert, t: Dictionary) {
     case AlertKind.Change:
       return t.alerts.change;
     case AlertKind.Unmanaged:
-      return t.alerts.unmanaged(alert.count);
+      return t.alerts.unmanaged;
   }
 }

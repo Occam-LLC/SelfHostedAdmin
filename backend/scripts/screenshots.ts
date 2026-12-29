@@ -17,7 +17,7 @@ const shots = [
   { name: "overview.zh-CN", path: "/", locale: "zh-CN" },
   { name: "overview.ko", path: "/", locale: "ko" },
   { name: "runners", path: "/runners", locale: "en" },
-  { name: "runner", path: "/runners/storefront-1", locale: "en" },
+  { name: "runner", path: "/runners/storefront", locale: "en" },
   { name: "insights", path: "/insights", locale: "en" },
   { name: "jobs", path: "/jobs", locale: "en" },
 ];
@@ -74,9 +74,11 @@ await send("Page.navigate", { url: app });
 await Bun.sleep(1000);
 
 const { runners } = (await (await fetch(`${app}/api/runners`)).json()) as {
-  runners: { currentJob: { id: string } | null }[];
+  runners: { instances: { currentJob: { id: string } | null }[] }[];
 };
-const runningJob = runners.find((runner) => runner.currentJob)!.currentJob!.id;
+const runningJob = runners
+  .flatMap(({ instances }) => instances)
+  .find((instance) => instance.currentJob)!.currentJob!.id;
 
 for (const { name, path, locale } of [
   ...shots,

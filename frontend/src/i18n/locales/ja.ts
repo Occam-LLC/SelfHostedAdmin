@@ -45,12 +45,17 @@ export const ja: Dictionary = {
     version: "バージョン",
     target: "登録先",
     directory: "ディレクトリ",
+    labels: "ラベル",
+    labelsUnknown: "GitHub で確認できていません",
+    number: "番号",
+    gitHubName: "GitHub 上の名前",
     recentJobs: "最近のジョブ",
     allJobs: "すべて見る",
   },
   operation: {
     heading: "変更中",
-    add: (target) => `${target} の runner を追加`,
+    add: (runner, address) => `${runner}(${address})を追加`,
+    resize: (runner, count) => `${runner} の並列数を ${count} に変更`,
     kind: {
       DELETE: (runner) => `${runner} を削除`,
       FORGET: (runner) => `${runner} をこのマシンからだけ削除`,
@@ -85,7 +90,7 @@ export const ja: Dictionary = {
     FAILED: "実行できませんでした",
   },
   takeOver: {
-    heading: (count) => `取り込んでいない runner が ${count}台 あります`,
+    heading: "取り込んでいない runner があります",
     start: "取り込む",
     note: "手作業で入れた runner は、取り込むまでほかの画面に出ません。名前、ラベル、履歴はそのまま残り、実行中のジョブは終わるまで待ちます。",
   },
@@ -99,16 +104,16 @@ export const ja: Dictionary = {
     forget: "このマシンからだけ削除",
     forgetNote:
       "GitHub 側で削除できませんでした。リポジトリがもうない場合は、このマシンからだけ削除できます。GitHub に登録が残っている場合は、オフラインとして表示されます。",
-    confirm: (runner) => `${runner} を削除しますか? 過去のジョブは30日間残ります。`,
-    last: "この登録先の最後の1台なので、対象のジョブはこのマシンで動かなくなります。",
+    confirm: (runner, instances) =>
+      `${runner} を削除しますか? ${instances} が GitHub とこのマシンの両方から消えます。過去のジョブは30日間残ります。`,
   },
   parallelism: {
     heading: "並列数",
     decrease: "減らす",
     increase: "増やす",
-    stopped: (count) => `うち停止中 ${count}台`,
-    note: (labels) =>
-      `1台の runner が同時に実行できるジョブは1つです。登録先とラベル(${labels})が同じ runner の台数です。`,
+    note: "この runner が同時に実行できるジョブの数です。",
+    unknownLabels:
+      "この runner のラベルを GitHub で確認できないため、変えられません。接続が対象のリポジトリを含んでいるか確認してください。",
     notConnected: "変えるには GitHub とつないでください",
   },
   newRunner: {
@@ -118,7 +123,8 @@ export const ja: Dictionary = {
     targetMissing: "一覧にないときは、設定で対象のリポジトリを追加してください",
     labels: "追加のラベル(任意)",
     labelsNote: "カンマで区切ります。OS とアーキテクチャのラベルは自動で付きます。",
-    parallelismNote: "この台数の runner を追加します。1台が同時に実行できるジョブは1つです。",
+    exists:
+      "この登録先とラベルの runner はすでにあります。並列数は、その runner の画面で変えられます。",
     notConnected: "GitHub とつなぐと、runner を追加、削除できます。",
   },
   gitHub: {
@@ -213,11 +219,13 @@ export const ja: Dictionary = {
     critical: "✕ 要対応",
     warning: "! 注意",
     stopped: (runner) => `${runner} が停止しています`,
+    partlyStopped: (runner, stopped, total) =>
+      `${runner} の並列数 ${total} のうち ${stopped} が停止しています`,
     slow: (job, usual) => `${job} が通常 (${usual}) の2倍を超えて実行中です`,
     failures: (count) => `直近24時間に ${count}件 失敗しています`,
     disk: "ディスクの空きが10%を切っています",
-    change: "runner の追加または削除に失敗しました",
-    unmanaged: (count) => `取り込んでいない runner が ${count}台 あります`,
+    change: "runner の変更に失敗しました",
+    unmanaged: "取り込んでいない runner があります",
   },
   stats: {
     heading: "直近24時間",

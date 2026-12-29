@@ -1,15 +1,16 @@
 import { Link } from "wouter";
-import { Badge } from "@components/atoms/Badge";
 import { Card } from "@components/atoms/Card";
 import { Col } from "@components/atoms/Col";
 import { LinkRow } from "@components/atoms/LinkRow";
 import { Table } from "@components/atoms/Table";
 import { Text } from "@components/atoms/Text";
-import { runnerStatuses } from "@configs/runnerStatuses";
 import { Runner, RunnerStatus } from "@generated/api";
 import { useI18n } from "@i18n";
 import { formatBytes, formatDateTime } from "@utils/format";
-import { jobHref, runnerHref } from "@utils/jobFilter";
+import { instanceLabel } from "@utils/instances";
+import { runnerHref } from "@utils/jobFilter";
+import { CurrentJob } from "../InstanceTable";
+import { RunnerStates } from "../RunnerStates";
 import { useStorage } from "../hooks/useStorage";
 
 interface RunnerTableProps {
@@ -35,10 +36,10 @@ export function RunnerTable({ runners }: RunnerTableProps) {
           <thead>
             <tr>
               <th>{t.runner.name}</th>
+              <th>{t.parallelism.heading}</th>
               <th>{t.runner.status}</th>
               <th>{t.running.heading}</th>
               <th>{t.runner.target}</th>
-              <th>{t.runner.version}</th>
               <th>{t.storage.heading}</th>
             </tr>
           </thead>
@@ -50,16 +51,14 @@ export function RunnerTable({ runners }: RunnerTableProps) {
                   <td>
                     <Link href={runnerHref(runner.id)}>{runner.name}</Link>
                   </td>
+                  <td>{runner.parallelism}</td>
                   <td>
-                    <Badge color={runnerStatuses[runner.status].color}>
-                      {t.runnerStatus[runner.status]}
-                    </Badge>
+                    <RunnerStates runner={runner} />
                   </td>
                   <td>
-                    <CurrentJob runner={runner} />
+                    <RunningJobLinks runner={runner} />
                   </td>
                   <td>{new URL(runner.gitHubUrl).pathname.slice(1)}</td>
-                  <td>{runner.version ?? "—"}</td>
                   <td>{bytes === null ? "—" : formatBytes(bytes)}</td>
                 </LinkRow>
               );
@@ -71,9 +70,17 @@ export function RunnerTable({ runners }: RunnerTableProps) {
   );
 }
 
-function CurrentJob({ runner: { status, currentJob: job } }: { runner: Runner }) {
-  const { t } = useI18n();
-  if (!job) return status === RunnerStatus.BUSY ? t.running.preparing : "—";
-  const title = `${job.workflow} / ${job.name}`;
-  return job.id ? <Link href={jobHref(job.id)}>{title}</Link> : title;
+function RunningJobLinks({ runner }: { runner: Runner }) {
+  const busy = runner.instances.filter(({ status }) => status === RunnerStatus.BUSY);
+  if (busy.length === 0) return "—";
+  return (
+    <Col gap="xs">
+      {busy.map((instance) => (
+        <span key={instance.directory}>
+          <CurrentJob instance={instance} />
+          {` / ${instanceLabel(instance)}`}
+        </span>
+      ))}
+    </Col>
+  );
 }

@@ -1,6 +1,7 @@
 import { useSearchParams } from "wouter";
 import { HourChart, JobChart, JobSummary, JobTypeTable } from "@components/organisms/job";
-import { filterJobs, readFilter, writeFilter } from "@utils/jobFilter";
+import { filterJobs, readFilter, resolveRunner, writeFilter } from "@utils/jobFilter";
+import { presenceOf } from "@utils/jobStats";
 import { DataGate } from "../DataGate";
 import { FilterBar } from "../FilterBar";
 
@@ -8,11 +9,12 @@ import { FilterBar } from "../FilterBar";
 export function Insights() {
   const [params, setParams] = useSearchParams();
   // only the conditions this screen shows
-  const filter = { ...readFilter(params), result: null, type: null };
+  const asked = { ...readFilter(params), result: null, type: null };
   return (
     <DataGate>
       {({ runners, removed, jobs, now }) => {
         const all = [...runners, ...removed];
+        const filter = resolveRunner(asked, all);
         const matched = filterJobs(jobs, filter, now);
         return (
           <>
@@ -24,7 +26,9 @@ export function Insights() {
             <JobSummary
               jobs={jobs}
               filter={filter}
-              runners={all.filter(({ id }) => !filter.runnerId || id === filter.runnerId)}
+              runners={presenceOf(
+                all.filter(({ id }) => !filter.runnerId || id === filter.runnerId),
+              )}
               now={now}
             />
             <JobTypeTable jobs={jobs} filter={filter} now={now} />

@@ -4,6 +4,7 @@ import { Icon } from "@components/atoms/Icon";
 import { Row } from "@components/atoms/Row";
 import { useListRunners } from "@generated/api";
 import { useI18n } from "@i18n";
+import { findRunner } from "@utils/findRunner";
 import { runnerHref } from "@utils/jobFilter";
 import { sortRunners } from "@utils/sortRunners";
 import styles from "./Sidebar.css";
@@ -95,9 +96,8 @@ function RunnerFolder() {
   const { data } = useListRunners({ query: { refetchInterval: 3000 } });
   const runners = sortRunners(data?.data.runners ?? []);
   // the runner itself is marked instead when it is in the list
-  const active =
-    (path === "/runners" || path.startsWith("/runners/")) &&
-    !runners.some(({ id }) => id === shown?.runnerId);
+  const current = shown && findRunner(runners, shown.runnerId);
+  const active = (path === "/runners" || path.startsWith("/runners/")) && !current;
   return (
     <div>
       <Link href="/runners" className={styles.item[active ? "on" : "off"]}>
@@ -110,7 +110,7 @@ function RunnerFolder() {
             <li key={id}>
               <Link
                 href={runnerHref(id)}
-                className={styles.runner[id === shown?.runnerId ? "on" : "off"]}
+                className={styles.runner[id === current?.id ? "on" : "off"]}
               >
                 <Icon name="runners" />
                 <span className={styles.runnerName}>{name}</span>
