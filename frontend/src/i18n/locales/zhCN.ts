@@ -102,6 +102,15 @@ export const zhCN: Dictionary = {
     confirm: (runner) => `删除 ${runner}?过去的作业会保留 30 天。`,
     last: "这是该注册目标的最后一个 Runner,相关作业将不再在这台机器上运行。",
   },
+  parallelism: {
+    heading: "并行数",
+    decrease: "减少",
+    increase: "增加",
+    stopped: (count) => `其中 ${count} 个已停止`,
+    note: (labels) =>
+      `一个 Runner 同时只能执行一个作业。这是注册目标和标签(${labels})相同的 Runner 数量。`,
+    notConnected: "连接 GitHub 后即可更改",
+  },
   newRunner: {
     heading: "添加 Runner",
     add: "添加",
@@ -109,6 +118,7 @@ export const zhCN: Dictionary = {
     targetMissing: "不在列表中?请在设置中添加仓库",
     labels: "附加标签(可选)",
     labelsNote: "用逗号分隔。操作系统和架构标签会自动添加。",
+    parallelismNote: "将添加这么多 Runner。一个 Runner 同时只能执行一个作业。",
     notConnected: "连接 GitHub 后即可添加和删除 Runner。",
   },
   gitHub: {

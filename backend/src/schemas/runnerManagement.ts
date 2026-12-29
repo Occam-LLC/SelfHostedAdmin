@@ -23,7 +23,7 @@ export const RunnerManagementSchema = z
   })
   .openapi("RunnerManagement");
 
-export const AddRunnerRequestSchema = z
+export const AddRunnersRequestSchema = z
   .object({
     gitHubUrl: GitHubUrlSchema.openapi({ type: "string" }),
     customLabels: z
@@ -34,8 +34,22 @@ export const AddRunnerRequestSchema = z
           .regex(/^[^,\s]{1,256}$/),
       )
       .max(50),
+    count: z.number().int().min(1).max(10),
   })
-  .openapi("AddRunnerRequest");
+  .openapi("AddRunnersRequest");
+
+/** The runners that take the same jobs: same address, labels and runner group. */
+export const RunnerGroupSchema = z
+  .object({
+    labels: z.array(z.string()),
+    /** The number of runners once the changes that are going on have finished. */
+    parallelism: z.number().int(),
+    /** The runners on this machine, the one asked about among them. */
+    runnerIds: z.array(z.string()),
+    /** The additions to the group that are going on or have failed. */
+    additionIds: z.array(z.string()),
+  })
+  .openapi("RunnerGroup");
 
 export const RunnerActionRequestSchema = z
   .object({

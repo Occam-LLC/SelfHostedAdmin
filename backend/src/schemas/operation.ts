@@ -54,6 +54,10 @@ export const OperationSchema = z
     runnerId: z.string().nullable(),
     /** The labels jobs ask for, without the ones GitHub adds by itself. Null unless a runner is added. */
     customLabels: z.array(z.string()).nullable(),
+    /** The runner group of an organization. Null for its default one. */
+    runnerGroupId: z.number().int().nullable(),
+    /** The runner a new one takes its environment from, if it was added next to one. */
+    peerId: z.string().nullable(),
     runnerName: z.string().nullable(),
     phase: z.enum(OperationPhase).openapi("OperationPhase"),
     /** Set once the operation has stopped without finishing. */

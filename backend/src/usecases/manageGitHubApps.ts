@@ -10,6 +10,7 @@ import {
   GitHubAppIdParamSchema,
 } from "../schemas/settings";
 import { describeError, TimeoutError } from "../services/operations/describeError";
+import { forgetRegistered } from "../services/runners/readRegistered";
 
 const STATE_LIFETIME_MS = 60 * 60_000;
 /** When each app creation that was started here ends. Another website cannot know the keys. */
@@ -64,6 +65,7 @@ export const finishGitHubAppHandler: RouteHandler<typeof finishGitHubAppRoute> =
     const app = await fetchNewApp(code);
     await saveGitHubApp(app);
     forgetInstallationTokens();
+    forgetRegistered();
     return c.redirect(getInstallUrl(app));
   } catch (error) {
     return c.redirect(`/settings?gitHubAppError=${describeError(error).code}`);
@@ -83,5 +85,6 @@ export const removeGitHubAppRoute = createRoute({
 export const removeGitHubAppHandler: RouteHandler<typeof removeGitHubAppRoute> = async (c) => {
   await removeGitHubApp(Number(c.req.valid("param").appId));
   forgetInstallationTokens();
+  forgetRegistered();
   return c.body(null, 204);
 };

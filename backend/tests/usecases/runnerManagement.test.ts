@@ -46,8 +46,8 @@ const read = async () =>
     operations: Operation[];
     unmanaged: { directory: string }[];
   };
-const add = (customLabels: string[] = []) =>
-  call("POST", "/api/runners", { gitHubUrl: "owner/repo", customLabels });
+const add = (customLabels: string[] = [], count = 1) =>
+  call("POST", "/api/runners", { gitHubUrl: "owner/repo", customLabels, count });
 const settle = async () => (await load()).settleOperations();
 const directoryOf = (id: string) => join(home, "runners", id);
 const listRunners = async () =>
@@ -120,9 +120,11 @@ describe("managing runners", { timeout: 30_000 }, () => {
     expect((await read()).isConnected).toBe(true);
   });
 
-  it("adds one runner at a time, and several to one repository", async () => {
-    const answers = await Promise.all([add(["ios"]), add(["ios"]), add()]);
-    expect(answers.map(({ status }) => status)).toEqual([202, 202, 202]);
+  it("adds as many runners as asked for, and several to one repository", async () => {
+    const answers = await Promise.all([add(["ios"], 2), add()]);
+    expect(answers.map(({ status }) => status)).toEqual([202, 202]);
+    expect((await add([], 0)).status).toBe(400);
+    expect((await add([], 11)).status).toBe(400);
     await settle();
 
     expect((await read()).operations).toEqual([]);
@@ -141,6 +143,8 @@ describe("managing runners", { timeout: 30_000 }, () => {
       gitHubUrl: "https://github.com/owner/repo",
       runnerId: before.runners[0]!.id,
       customLabels: [],
+      runnerGroupId: null,
+      peerId: null,
       runnerName: null,
       phase: "CONNECTING",
       error: null,

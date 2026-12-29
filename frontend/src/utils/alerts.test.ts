@@ -98,6 +98,8 @@ test("reports changes of runners that failed and runners that were not taken ove
     gitHubUrl: "https://github.com/o/r",
     runnerId: null,
     customLabels: [],
+    runnerGroupId: null,
+    peerId: null,
     runnerName: null,
     phase: "CHECKING" as const,
     error: null,

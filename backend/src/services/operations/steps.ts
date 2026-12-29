@@ -3,6 +3,7 @@ import { hostname } from "node:os";
 import {
   createRegistrationToken,
   deleteRegisteredRunner,
+  getRunnerGroupName,
   listRegisteredRunners,
   toApiPath,
 } from "../../gateways/gitHub";
@@ -38,6 +39,7 @@ import { readRunnerConfig } from "../../repositories/runnerFiles";
 import { Operation, OperationPhase } from "../../schemas/operation";
 import { RunnerStatus } from "../../schemas/runner";
 import { detectStatus } from "../runners/detectStatus";
+import { forgetRegistered } from "../runners/readRegistered";
 import { DiskFullError, TimeoutError } from "./describeError";
 
 const POLL_MS = 3000;
@@ -121,12 +123,14 @@ export async function dismantleRunner(directory: string) {
 /** Installs one more runner, or cleans up and throws. `peer` is one with the same address. */
 export async function addRunner(context: Context, peer: string | undefined) {
   const { operation, report, signal } = context;
-  const { gitHubUrl } = operation;
+  const { gitHubUrl, runnerGroupId } = operation;
   report(OperationPhase.Checking);
   const { diskUsedBytes, diskTotalBytes } = await readSystem();
   if (1 - diskUsedBytes / diskTotalBytes < MIN_FREE_DISK) {
     throw new DiskFullError(`${Math.round((diskTotalBytes - diskUsedBytes) / 1e9)} GB free`);
   }
+
+  const runnerGroup = runnerGroupId && (await getRunnerGroupName(gitHubUrl, runnerGroupId));
 
   report(OperationPhase.Downloading);
   const archive = await downloadRunner(gitHubUrl, signal);
@@ -148,6 +152,7 @@ export async function addRunner(context: Context, peer: string | undefined) {
       token: await createRegistrationToken(gitHubUrl),
       name,
       labels: operation.customLabels ?? [],
+      runnerGroup: runnerGroup || null,
       peer,
     });
     signal.throwIfAborted();
@@ -179,6 +184,8 @@ export async function addRunner(context: Context, peer: string | undefined) {
       (await readStatus(directory)) === RunnerStatus.Busy || !(await dismantleRunner(directory));
     if (!isKept) throw error;
   }
+  // what was read before does not know the runner yet
+  forgetRegistered();
   await showRunner(directory);
 }
 

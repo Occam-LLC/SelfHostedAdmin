@@ -101,6 +101,15 @@ export const en = {
     confirm: (runner: string) => `Delete ${runner}? Its past jobs stay for 30 days.`,
     last: "It is the last one for this address, so its jobs will no longer run on this machine.",
   },
+  parallelism: {
+    heading: "Parallel jobs",
+    decrease: "Fewer",
+    increase: "More",
+    stopped: (count: number) => `${count} stopped`,
+    note: (labels: string) =>
+      `One runner takes one job at a time. This counts the runners with the same address and labels: ${labels}`,
+    notConnected: "Connect GitHub to change it",
+  },
   newRunner: {
     heading: "Add a runner",
     add: "Add",
@@ -108,6 +117,7 @@ export const en = {
     targetMissing: "Not in the list? Add the repository in the settings",
     labels: "Additional labels (optional)",
     labelsNote: "Separate them with commas. The OS and architecture are added by themselves.",
+    parallelismNote: "Adds this many runners. Each takes one job at a time.",
     notConnected: "Connect GitHub to add and remove runners.",
   },
   gitHub: {

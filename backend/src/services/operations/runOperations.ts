@@ -33,8 +33,12 @@ export class ConflictError extends Error {}
 
 export const listOperations = () => [...operations.values()];
 
-async function findPeer(gitHubUrl: string) {
-  for (const directory of await listManagedRunners()) {
+/** Finds the runner whose environment a new one gets: one that takes the same jobs, if possible. */
+async function findPeer({ gitHubUrl, peerId }: Operation) {
+  const directories = await listManagedRunners();
+  const peer = directories.find((directory) => basename(directory) === peerId);
+  if (peer) return peer;
+  for (const directory of directories) {
     const config = await readRunnerConfig(directory);
     if (config.gitHubUrl.toLowerCase() === gitHubUrl.toLowerCase()) return directory;
   }
@@ -54,7 +58,7 @@ async function execute(context: Context) {
     (item) => basename(item) === operation.runnerId,
   );
   if (operation.kind === OperationKind.Add) {
-    if (!directory) await addRunner(context, await findPeer(operation.gitHubUrl));
+    if (!directory) await addRunner(context, await findPeer(operation));
     return;
   }
   // finished before a restart
@@ -120,6 +124,8 @@ export async function startOperation(input: NewOperation): Promise<Operation> {
     id: crypto.randomUUID(),
     runnerId: null,
     customLabels: null,
+    runnerGroupId: null,
+    peerId: null,
     runnerName: null,
     phase: OperationPhase.Checking,
     error: null,
