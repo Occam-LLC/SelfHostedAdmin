@@ -8,7 +8,7 @@ import {
 import { jsonResponse, problem } from "../lib/problem";
 import { AppStatusSchema, NewCommitsSchema } from "../schemas/settings";
 import { OperationErrorCode } from "../schemas/operation";
-import { describeError } from "../services/runners/listRunnerGroups";
+import { describeError } from "../services/operations/describeError";
 
 // the files on disk can be newer than the code that runs
 const current = readCurrentCommit();

@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  useAddRunner,
   getGetRunnerManagementQueryKey,
   getListRunnersQueryKey,
   useCancelOperation,
@@ -7,10 +8,9 @@ import {
   useGetRunnerManagement,
   useImportRunners,
   useRetryOperation,
-  useScaleRunners,
 } from "@generated/api";
 
-/** The runner groups, the changes going on, and what can be done about them. */
+/** The changes going on and what can be changed. */
 export function useManagement() {
   const client = useQueryClient();
   const { data, error } = useGetRunnerManagement({ query: { refetchInterval: 3000 } });
@@ -23,7 +23,7 @@ export function useManagement() {
   return {
     management: data?.data,
     failed: Boolean(error),
-    scale: useScaleRunners(mutation),
+    add: useAddRunner(mutation),
     change: useChangeRunner(mutation),
     takeOver: useImportRunners(mutation),
     retry: useRetryOperation(mutation),

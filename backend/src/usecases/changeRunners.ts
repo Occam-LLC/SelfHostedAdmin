@@ -1,4 +1,3 @@
-import { cpus } from "node:os";
 import { basename } from "node:path";
 import { createRoute, RouteHandler, z } from "@hono/zod-openapi";
 import { jsonBody, jsonResponse, problem } from "../lib/problem";
@@ -12,7 +11,7 @@ import {
   OperationSchema,
 } from "../schemas/operation";
 import { RunnerIdParamSchema } from "../schemas/runner";
-import { RunnerActionRequestSchema, ScaleRequestSchema } from "../schemas/runnerGroup";
+import { AddRunnerRequestSchema, RunnerActionRequestSchema } from "../schemas/runnerManagement";
 import {
   cancelOperation,
   ConflictError,
@@ -25,39 +24,21 @@ const done = { description: "Done" };
 const failure = (code: OperationErrorCode, detail: string) => ({ error: { code, detail } });
 const notFound = failure(OperationErrorCode.NotFound, "Not found");
 
-export const scaleRunnersRoute = createRoute({
-  method: "put",
+export const addRunnerRoute = createRoute({
+  method: "post",
   path: "/",
-  operationId: "scaleRunners",
+  operationId: "addRunner",
   tags: ["Runner management"],
-  summary: "Set how many jobs a group runs in parallel, adding or removing runners",
-  request: { body: jsonBody(ScaleRequestSchema) },
-  responses: {
-    202: accepted,
-    400: problem("More runners than the machine has cores, or no connection to GitHub"),
-    409: problem("The runners are being changed already"),
-  },
+  summary: "Install one more runner on this machine",
+  request: { body: jsonBody(AddRunnerRequestSchema) },
+  responses: { 202: accepted, 400: problem("No connection to GitHub") },
 });
 
-export const scaleRunnersHandler: RouteHandler<typeof scaleRunnersRoute> = async (c) => {
-  const { parallelism, ...group } = c.req.valid("json");
-  if (parallelism > cpus().length) {
-    return c.json(failure(OperationErrorCode.Failed, `At most ${cpus().length}`), 400);
-  }
+export const addRunnerHandler: RouteHandler<typeof addRunnerRoute> = async (c) => {
   if (!(await readGitHubConnection())) {
     return c.json(failure(OperationErrorCode.NotConnected, "GitHub is not connected"), 400);
   }
-  try {
-    const operation = await startOperation({
-      kind: OperationKind.Scale,
-      ...group,
-      target: parallelism,
-    });
-    return c.json(operation, 202);
-  } catch (error) {
-    if (!(error instanceof ConflictError)) throw error;
-    return c.json(failure(OperationErrorCode.Failed, error.message), 409);
-  }
+  return c.json(await startOperation({ kind: OperationKind.Add, ...c.req.valid("json") }), 202);
 };
 
 export const changeRunnerRoute = createRoute({

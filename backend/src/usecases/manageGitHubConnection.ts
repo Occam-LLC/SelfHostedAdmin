@@ -17,7 +17,7 @@ import {
   GitHubStatusSchema,
   RepositoryListSchema,
 } from "../schemas/settings";
-import { describeError, forgetRegistered } from "../services/runners/listRunnerGroups";
+import { describeError } from "../services/operations/describeError";
 
 async function readStatus() {
   const connection = await readGitHubConnection();
@@ -70,7 +70,6 @@ export const connectGitHubHandler: RouteHandler<typeof connectGitHubRoute> = asy
   } catch (error) {
     return c.json({ error: describeError(error) }, 400);
   }
-  forgetRegistered();
   return c.json(await readStatus(), 200);
 };
 
@@ -85,7 +84,6 @@ export const disconnectGitHubRoute = createRoute({
 
 export const disconnectGitHubHandler: RouteHandler<typeof disconnectGitHubRoute> = async (c) => {
   await removeGitHubConnection();
-  forgetRegistered();
   return c.body(null, 204);
 };
 

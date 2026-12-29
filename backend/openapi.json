@@ -215,18 +215,6 @@
               "type": "string"
             }
           },
-          "runnerGroupId": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "target": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
           "runnerName": {
             "type": [
               "string",
@@ -246,8 +234,6 @@
           "gitHubUrl",
           "runnerId",
           "customLabels",
-          "runnerGroupId",
-          "target",
           "runnerName",
           "phase",
           "error"
@@ -256,7 +242,7 @@
       "OperationKind": {
         "type": "string",
         "enum": [
-          "SCALE",
+          "ADD",
           "DELETE",
           "FORGET",
           "START",
@@ -320,6 +306,26 @@
           "error"
         ]
       },
+      "AddRunnerRequest": {
+        "type": "object",
+        "properties": {
+          "gitHubUrl": {
+            "type": "string"
+          },
+          "customLabels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[^,\\s]{1,256}$"
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "gitHubUrl",
+          "customLabels"
+        ]
+      },
       "RunnerActionRequest": {
         "type": "object",
         "properties": {
@@ -347,15 +353,6 @@
           "isConnected": {
             "type": "boolean"
           },
-          "maxParallelism": {
-            "type": "integer"
-          },
-          "groups": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RunnerGroup"
-            }
-          },
           "operations": {
             "type": "array",
             "items": {
@@ -371,57 +368,8 @@
         },
         "required": [
           "isConnected",
-          "maxParallelism",
-          "groups",
           "operations",
           "unmanaged"
-        ]
-      },
-      "RunnerGroup": {
-        "type": "object",
-        "properties": {
-          "gitHubUrl": {
-            "type": "string",
-            "format": "uri"
-          },
-          "labels": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "string"
-            }
-          },
-          "customLabels": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "runnerGroupId": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "runnerIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "error": {
-            "$ref": "#/components/schemas/OperationError"
-          }
-        },
-        "required": [
-          "gitHubUrl",
-          "labels",
-          "customLabels",
-          "runnerGroupId",
-          "runnerIds",
-          "error"
         ]
       },
       "UnmanagedRunner": {
@@ -442,38 +390,6 @@
           "directory",
           "name",
           "gitHubUrl"
-        ]
-      },
-      "ScaleRequest": {
-        "type": "object",
-        "properties": {
-          "gitHubUrl": {
-            "type": "string"
-          },
-          "customLabels": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^[^,\\s]{1,256}$"
-            },
-            "maxItems": 50
-          },
-          "runnerGroupId": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "parallelism": {
-            "type": "integer",
-            "minimum": 1
-          }
-        },
-        "required": [
-          "gitHubUrl",
-          "customLabels",
-          "runnerGroupId",
-          "parallelism"
         ]
       },
       "JobList": {
@@ -923,6 +839,45 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "addRunner",
+        "tags": [
+          "Runner management"
+        ],
+        "summary": "Install one more runner on this machine",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddRunnerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The change goes on in the background",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No connection to GitHub",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/runners/import": {
@@ -1020,69 +975,20 @@
         }
       }
     },
-    "/api/runner-groups": {
+    "/api/runner-management": {
       "get": {
         "operationId": "getRunnerManagement",
         "tags": [
           "Runner management"
         ],
-        "summary": "Get the runner groups and the changes going on",
+        "summary": "Get the changes going on and what can be changed",
         "responses": {
           "200": {
-            "description": "Groups and changes",
+            "description": "Changes",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RunnerManagement"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "operationId": "scaleRunners",
-        "tags": [
-          "Runner management"
-        ],
-        "summary": "Set how many jobs a group runs in parallel, adding or removing runners",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ScaleRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "The change goes on in the background",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Operation"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "More runners than the machine has cores, or no connection to GitHub",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The runners are being changed already",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }

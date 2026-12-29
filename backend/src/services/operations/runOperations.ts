@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import { basename } from "node:path";
 import {
   deleteExpiredArchives,
@@ -10,14 +9,7 @@ import {
 import { loadOperations, saveOperations } from "../../repositories/operations";
 import { readRunnerConfig } from "../../repositories/runnerFiles";
 import { Operation, OperationKind, OperationPhase } from "../../schemas/operation";
-import { RunnerStatus } from "../../schemas/runner";
-import {
-  describeError,
-  forgetRegistered,
-  isSameGroup,
-  listRunnerGroups,
-  readRegistered,
-} from "../runners/listRunnerGroups";
+import { describeError } from "./describeError";
 import {
   addRunner,
   Context,
@@ -25,13 +17,10 @@ import {
   dismantleRunner,
   forgetRunner,
   importRunner,
-  readStatus,
-  removeRunner,
   startRunner,
   stopRunner,
 } from "./steps";
 
-const POLL_MS = 3000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const operations = new Map<string, Operation>();
@@ -39,57 +28,21 @@ const running = new Map<string, { controller: AbortController; done: Promise<voi
 let cleaning: Promise<void> = Promise.resolve();
 const save = () => saveOperations([...operations.values()]);
 
-/** Another operation is working on the same runners. */
+/** Another operation is working on the same runner. */
 export class ConflictError extends Error {}
 
 export const listOperations = () => [...operations.values()];
 
-/** Returns the runners to remove first: stopped, then idle, then busy ones, the newest first. */
-async function sortByRemoval(directories: string[]) {
-  const order = [RunnerStatus.Stopped, RunnerStatus.Idle, RunnerStatus.Busy];
-  const items = await Promise.all(
-    directories.map(async (directory) => {
-      const [status, { agentId }] = await Promise.all([
-        readStatus(directory),
-        readRunnerConfig(directory),
-      ]);
-      return { directory, status, agentId };
-    }),
-  );
-  return items.sort(
-    (a, b) => order.indexOf(a.status) - order.indexOf(b.status) || b.agentId - a.agentId,
-  );
-}
-
-async function scaleGroup(context: Context) {
-  const { operation, report, signal } = context;
-  forgetRegistered();
-  for (;;) {
-    signal.throwIfAborted();
-    // fails here when GitHub cannot be asked, before an unknown runner is taken for a missing one
-    await readRegistered(operation.gitHubUrl);
-    const groups = await listRunnerGroups();
-    const directories =
-      groups.find((group) => group.labels && isSameGroup(group, operation))?.directories ?? [];
-    // read every time, because the user can change it on the way
-    const target = operation.target ?? directories.length;
-    if (directories.length === target) return;
-    if (directories.length < target) {
-      await addRunner(context, directories);
-      continue;
-    }
-    const [next] = await sortByRemoval(directories);
-    if (!next) return;
-    if (next.status !== RunnerStatus.Busy && (await removeRunner(context, next.directory)))
-      continue;
-    report(OperationPhase.WaitingForJob);
-    await sleep(POLL_MS, undefined, { signal });
+async function findPeer(gitHubUrl: string) {
+  for (const directory of await listManagedRunners()) {
+    const config = await readRunnerConfig(directory);
+    if (config.gitHubUrl.toLowerCase() === gitHubUrl.toLowerCase()) return directory;
   }
+  return undefined;
 }
 
 async function execute(context: Context) {
   const { operation } = context;
-  if (operation.kind === OperationKind.Scale) return await scaleGroup(context);
   if (operation.kind === OperationKind.Import) {
     const origin = operation.runnerId ?? "";
     const isThere = (await listUnmanagedRunners()).includes(origin);
@@ -100,6 +53,10 @@ async function execute(context: Context) {
   const directory = (await listManagedRunners()).find(
     (item) => basename(item) === operation.runnerId,
   );
+  if (operation.kind === OperationKind.Add) {
+    if (!directory) await addRunner(context, await findPeer(operation.gitHubUrl));
+    return;
+  }
   // finished before a restart
   if (!directory) return;
   if (operation.kind === OperationKind.Forget) return await forgetRunner(context, directory);
@@ -143,16 +100,10 @@ function run(operation: Operation) {
 
 type NewOperation = Pick<Operation, "kind" | "gitHubUrl"> & Partial<Operation>;
 
-function conflicts(a: NewOperation, b: Operation) {
-  const isScale = a.kind === OperationKind.Scale || b.kind === OperationKind.Scale;
-  if (isScale) return a.gitHubUrl.toLowerCase() === b.gitHubUrl.toLowerCase();
-  return a.runnerId === b.runnerId;
-}
-
 /** Starts an operation in the background. It goes on after a restart of SelfHostedAdmin. */
 export async function startOperation(input: NewOperation): Promise<Operation> {
   for (const existing of operations.values()) {
-    if (!conflicts(input, existing)) continue;
+    if (!input.runnerId || input.runnerId !== existing.runnerId) continue;
     if (existing.error) {
       operations.delete(existing.id);
       continue;
@@ -163,20 +114,12 @@ export async function startOperation(input: NewOperation): Promise<Operation> {
       operations.delete(existing.id);
       return await startOperation(input);
     }
-    const resizes = input.kind === OperationKind.Scale && existing.kind === OperationKind.Scale;
-    if (!resizes || !isSameGroup({ ...existing, ...input }, existing)) {
-      throw new ConflictError("These runners are being changed already");
-    }
-    existing.target = input.target ?? existing.target;
-    await save();
-    return existing;
+    throw new ConflictError("The runner is being changed already");
   }
   const operation: Operation = {
     id: crypto.randomUUID(),
     runnerId: null,
     customLabels: null,
-    runnerGroupId: null,
-    target: null,
     runnerName: null,
     phase: OperationPhase.Checking,
     error: null,

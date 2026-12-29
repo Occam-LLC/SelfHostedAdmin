@@ -9,7 +9,7 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · <b>简体中文</b> · <a href="README.ko.md">한국어</a></p>
 
-用于在你自己的 Mac 上运行 GitHub 自托管 Runner 的 Web 仪表盘。无需终端，在界面上即可添加和删除 Runner，并设置并行作业数。GitHub 只能告诉你 Runner 是否在线；SelfHostedAdmin 还能告诉你它正在做什么、近期表现如何，以及机器是否跟得上。
+用于在你自己的 Mac 上运行 GitHub 自托管 Runner 的 Web 仪表盘。无需终端，在界面上即可添加和删除 Runner。GitHub 只能告诉你 Runner 是否在线；SelfHostedAdmin 还能告诉你它正在做什么、近期表现如何，以及机器是否跟得上。
 
 ![概览](docs/screenshots/overview.zh-CN.png)
 
@@ -19,7 +19,7 @@
 - **作业列表** — 最近30天的全部作业，每页25条，可按时间范围、结果、Runner 和作业种类筛选
 - **作业详情** — 各步骤的结果与耗时、缓存命中与未命中，以及该作业自己的**日志**（运行时实时更新，结束后保留30天）
 - **分析** — 每种作业的成功率、耗时中位数、最长与总时间，以及繁忙时段
-- **Runner** — 添加和删除、设置并行数、启动、停止和重启；状态、版本和磁盘占用明细
+- **Runner** — 添加和删除、启动、停止和重启；状态、版本和磁盘占用明细
 - **主机** — CPU 负载、内存、磁盘，以及每个 Runner 的占用
 - **设置** — 语言，连接 GitHub，更新和重启 SelfHostedAdmin
 - 支持 English、日本語、简体中文、한국어（默认英语）
@@ -58,8 +58,8 @@ curl -fsSL https://raw.githubusercontent.com/Occam-LLC/SelfHostedAdmin/main/inst
 ```
 
 1. 打开 http://localhost:43110/settings 并连接 GitHub。页面上的链接会打开已选好权限的令牌创建页面。
-2. 在 **Runner** 页面选择添加 Runner，输入仓库或组织以及并行数。
-3. 之后可随时在同一页面更改并行数或删除 Runner。正在执行作业的 Runner 会先完成作业。
+2. 在 **Runner** 页面选择添加 Runner，输入仓库或组织。一个 Runner 同时只能执行一个作业，需要同时运行几个作业就添加几个。
+3. 可随时在该 Runner 的页面将其删除。正在执行作业的 Runner 会先完成作业。
 
 更新也在**设置**页面进行，期间 Runner 和作业不会停止。
 
@@ -93,7 +93,7 @@ Runner 在写入日志前会屏蔽机密信息，SelfHostedAdmin 从不读取 Ru
 ## 限制
 
 - 仅支持 macOS。Runner 作为安装 SelfHostedAdmin 的用户的服务运行。
-- 一个 Runner 同时只能执行一个作业，因此并行数 N 就是 N 个 Runner，每个都有自己的工作目录。共用端口或工作目录之外文件的作业可能互相干扰。
+- 一个 Runner 同时只能执行一个作业，因此同时运行 N 个作业需要 N 个 Runner，每个都有自己的工作目录。共用端口或工作目录之外文件的作业可能互相干扰。
 - 手动安装的 Runner 可以一键接管；接管之前不会显示其作业。
 - 依赖 Runner 的内部日志格式，Runner 更新后可能失效。
 - 只有在 SelfHostedAdmin 运行期间执行的作业才会留下日志；日志有缺失时会注明。日志保留30天，总计最多 1 GB。

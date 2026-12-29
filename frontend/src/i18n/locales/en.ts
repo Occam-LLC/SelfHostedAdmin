@@ -44,26 +44,12 @@ export const en = {
     version: "Version",
     target: "Registered to",
     directory: "Directory",
-    each: "State of each runner",
     recentJobs: "Recent jobs",
     allJobs: "Show all",
   },
-  parallelism: {
-    heading: "Parallel jobs",
-    labels: "Labels",
-    notConnected: "Connect GitHub to add and remove runners.",
-    unregistered: "Not registered on GitHub any more",
-    decrease: "Fewer",
-    increase: "More",
-    stopped: (count: number, stopped: number) => `${count} (${stopped} stopped)`,
-    apply: (count: number) => `Change to ${count}`,
-    removes: (names: string) => `Removes ${names}. Running jobs finish first.`,
-    needs: (free: string, largest: string) =>
-      `${free} of disk is free. The largest runner here takes ${largest}.`,
-  },
   operation: {
     heading: "Changes in progress",
-    scale: (target: string, count: number) => `Changing ${target} to ${count} parallel jobs`,
+    add: (target: string) => `Adding a runner for ${target}`,
     kind: {
       DELETE: (runner: string) => `Deleting ${runner}`,
       FORGET: (runner: string) => `Deleting ${runner} from this machine only`,
@@ -113,7 +99,7 @@ export const en = {
     forgetNote:
       "GitHub did not let the runner be deleted. When its repository is gone, delete it from this machine only. If GitHub still lists it, it shows as offline there.",
     confirm: (runner: string) => `Delete ${runner}? Its past jobs stay for 30 days.`,
-    last: "It is the last one of its kind, so its jobs will no longer run on this machine.",
+    last: "It is the last one for this address, so its jobs will no longer run on this machine.",
   },
   newRunner: {
     heading: "Add a runner",
@@ -121,8 +107,7 @@ export const en = {
     targetNote: "A repository (owner/repository) or an organization",
     labels: "Additional labels (optional)",
     labelsNote: "Separate them with commas. The OS and architecture are added by themselves.",
-    parallelismNote: (max: number) => `1 to ${max}`,
-    exists: "These runners exist already. Change their number in the list.",
+    notConnected: "Connect GitHub to add and remove runners.",
   },
   gitHub: {
     heading: "GitHub",

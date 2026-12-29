@@ -85,8 +85,6 @@ const RegisteredRunnerSchema = z.object({
   id: z.number().int(),
   status: z.string(),
   busy: z.boolean(),
-  runner_group_id: z.number().int().optional(),
-  labels: z.array(z.object({ name: z.string(), type: z.string().optional() })),
 });
 export type RegisteredRunner = z.infer<typeof RegisteredRunnerSchema>;
 
@@ -110,11 +108,6 @@ export async function deleteRegisteredRunner(gitHubUrl: string, agentId: number)
       if (!(error instanceof GitHubError) || error.status !== 404) throw error;
     },
   );
-}
-
-export async function getRunnerGroupName(gitHubUrl: string, runnerGroupId: number) {
-  const path = `${requireApiPath(gitHubUrl)}/actions/runner-groups/${runnerGroupId}`;
-  return z.object({ name: z.string() }).parse(await call(path)).name;
 }
 
 /** Finds the runner package GitHub currently offers for a machine. */

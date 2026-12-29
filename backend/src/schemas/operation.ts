@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 
 export const OperationKind = {
-  Scale: "SCALE",
+  Add: "ADD",
   Delete: "DELETE",
   /** Deletes a runner GitHub no longer lets us remove, from this machine only. */
   Forget: "FORGET",
@@ -50,14 +50,10 @@ export const OperationSchema = z
     id: z.string(),
     kind: z.enum(OperationKind).openapi("OperationKind"),
     gitHubUrl: z.url(),
-    /** The runner acted on, or null when a group is resized. */
+    /** The runner acted on. Null until a new one has its number. */
     runnerId: z.string().nullable(),
-    /** The labels jobs ask for, without the ones GitHub adds by itself. Null unless a group is resized. */
+    /** The labels jobs ask for, without the ones GitHub adds by itself. Null unless a runner is added. */
     customLabels: z.array(z.string()).nullable(),
-    runnerGroupId: z.number().int().nullable(),
-    /** The number of runners a group ends up with. */
-    target: z.number().int().nullable(),
-    /** The runner being worked on. */
     runnerName: z.string().nullable(),
     phase: z.enum(OperationPhase).openapi("OperationPhase"),
     /** Set once the operation has stopped without finishing. */
