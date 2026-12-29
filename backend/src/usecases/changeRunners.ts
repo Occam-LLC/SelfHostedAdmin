@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 import { createRoute, RouteHandler, z } from "@hono/zod-openapi";
+import { isGitHubConnected } from "../gateways/gitHub";
 import { jsonBody, jsonResponse, problem } from "../lib/problem";
-import { readGitHubConnection } from "../repositories/gitHubToken";
 import { listManagedRunners, listUnmanagedRunners } from "../repositories/managedRunners";
 import { readRunnerConfig } from "../repositories/runnerFiles";
 import {
@@ -35,7 +35,7 @@ export const addRunnerRoute = createRoute({
 });
 
 export const addRunnerHandler: RouteHandler<typeof addRunnerRoute> = async (c) => {
-  if (!(await readGitHubConnection())) {
+  if (!(await isGitHubConnected())) {
     return c.json(failure(OperationErrorCode.NotConnected, "GitHub is not connected"), 400);
   }
   return c.json(await startOperation({ kind: OperationKind.Add, ...c.req.valid("json") }), 202);

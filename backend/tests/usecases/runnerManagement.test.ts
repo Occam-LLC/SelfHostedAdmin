@@ -103,7 +103,7 @@ describe("managing runners", { timeout: 30_000 }, () => {
     expect(await refused.json()).toMatchObject({ error: { code: "FORBIDDEN" } });
 
     const accepted = await call("PUT", "/api/github", { token: "good" });
-    expect(await accepted.json()).toEqual({ login: "octocat", targets: [] });
+    expect(await accepted.json()).toEqual({ apps: [], login: "octocat", targets: [] });
     const repositories = await call("GET", "/api/github/repositories");
     expect(await repositories.json()).toEqual({ repositories: ["https://github.com/owner/repo"] });
   });
@@ -409,6 +409,9 @@ describe("managing runners", { timeout: 30_000 }, () => {
 
   it("forgets the token", async () => {
     expect((await call("DELETE", "/api/github")).status).toBe(204);
-    expect(await (await call("GET", "/api/github")).json()).toEqual({ login: null, targets: [] });
+    expect(await (await call("GET", "/api/github")).json()).toMatchObject({
+      login: null,
+      targets: [{ error: { code: "NOT_CONNECTED" } }],
+    });
   });
 });

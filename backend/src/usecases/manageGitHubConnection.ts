@@ -4,7 +4,9 @@ import {
   getLogin,
   listAdministeredRepositories,
 } from "../gateways/gitHub";
+import { getInstallUrl, getSettingsUrl, readInstallation } from "../gateways/gitHubApp";
 import { jsonBody, jsonResponse, problem } from "../lib/problem";
+import { GitHubApp, readGitHubApps } from "../repositories/gitHubApps";
 import {
   readGitHubConnection,
   removeGitHubConnection,
@@ -19,9 +21,24 @@ import {
 } from "../schemas/settings";
 import { describeError } from "../services/operations/describeError";
 
+async function readAppStatus(app: GitHubApp) {
+  const { id, owner } = app;
+  const shown = {
+    id,
+    owner,
+    repositoriesUrl: getInstallUrl(app),
+    settingsUrl: getSettingsUrl(app),
+  };
+  try {
+    const installation = await readInstallation(app);
+    if (!installation) return { ...shown, isInstalled: false, error: null };
+    return { ...shown, repositoriesUrl: installation.html_url, isInstalled: true, error: null };
+  } catch (error) {
+    return { ...shown, isInstalled: false, error: describeError(error) };
+  }
+}
+
 async function readStatus() {
-  const connection = await readGitHubConnection();
-  if (!connection) return { login: null, targets: [] };
   const directories = [...(await listManagedRunners()), ...(await listUnmanagedRunners())];
   const configs = await Promise.all(directories.map(readRunnerConfig));
   const targets = await Promise.all(
@@ -35,7 +52,8 @@ async function readStatus() {
       }
     }),
   );
-  return { login: connection.login, targets };
+  const apps = await Promise.all((await readGitHubApps()).map(readAppStatus));
+  return { apps, login: (await readGitHubConnection())?.login ?? null, targets };
 }
 
 export const getGitHubStatusRoute = createRoute({
@@ -43,7 +61,7 @@ export const getGitHubStatusRoute = createRoute({
   path: "/",
   operationId: "getGitHubStatus",
   tags: ["Settings"],
-  summary: "Get which GitHub account is connected and what it may change",
+  summary: "Get how GitHub is connected and what may be changed there",
   responses: { 200: jsonResponse("Connection", GitHubStatusSchema) },
 });
 
@@ -92,7 +110,7 @@ export const listRepositoriesRoute = createRoute({
   path: "/repositories",
   operationId: "listRepositories",
   tags: ["Settings"],
-  summary: "List the repositories the token can add runners to",
+  summary: "List the repositories that runners can be added to",
   responses: {
     200: jsonResponse("Addresses", RepositoryListSchema),
     400: problem("GitHub could not be asked"),

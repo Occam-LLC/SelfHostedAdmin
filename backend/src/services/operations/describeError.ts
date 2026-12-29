@@ -1,5 +1,5 @@
 import { CommandError } from "../../lib/runCommand";
-import { GitHubError, NotConnectedError } from "../../gateways/gitHub";
+import { GitHubError, NotConnectedError } from "../../gateways/gitHubApi";
 import { OperationError, OperationErrorCode } from "../../schemas/operation";
 
 export class DiskFullError extends Error {}
@@ -19,6 +19,10 @@ export function describeError(error: unknown): OperationError {
     }
     return OperationErrorCode.Failed;
   };
-  if (!(error instanceof CommandError || error instanceof GitHubError)) console.error(error);
+  const isExpected =
+    error instanceof CommandError ||
+    error instanceof GitHubError ||
+    error instanceof NotConnectedError;
+  if (!isExpected) console.error(error);
   return { code: code(), detail };
 }

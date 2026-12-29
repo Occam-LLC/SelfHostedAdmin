@@ -57,7 +57,7 @@
 curl -fsSL https://raw.githubusercontent.com/Occam-LLC/SelfHostedAdmin/main/install.sh | bash
 ```
 
-1. http://localhost:43110/settings を開き、GitHub とつなぎます。画面のリンクから、必要な権限を選択済みのトークン作成画面が開きます。
+1. http://localhost:43110/settings を開き、GitHub とつなぎます。画面のボタンから、必要な項目が入力済みの GitHub App 作成画面が開きます。アプリを作ってリポジトリを選べば完了です。コピーや貼り付けは不要で、期限切れもありません。トークンでもつなげます。
 2. **runner** の画面で「runner を追加」を選び、リポジトリか組織を入れます。1台が同時に実行できるジョブは1つなので、同時に動かしたい数だけ繰り返します。
 3. runner の削除は、その runner の画面でいつでもできます。ジョブを実行中の runner は、終わるまで待ちます。
 
@@ -65,11 +65,11 @@ curl -fsSL https://raw.githubusercontent.com/Occam-LLC/SelfHostedAdmin/main/inst
 
 既定値は環境変数で変えられます。
 
-| 環境変数      | 既定値                      | 内容                                                                            |
-| ------------- | --------------------------- | ------------------------------------------------------------------------------- |
-| `PORT`        | `43110`                     | 待ち受けポート                                                                  |
-| `RUNNERS_DIR` | `~/SelfHostedAdmin-runners` | runner を入れる場所                                                             |
-| `DATA_DIR`    | `~/.selfhostedadmin`        | GitHub のトークン、ジョブのログとキャッシュ結果、削除した runner の記録の保存先 |
+| 環境変数      | 既定値                      | 内容                                                                                            |
+| ------------- | --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `PORT`        | `43110`                     | 待ち受けポート                                                                                  |
+| `RUNNERS_DIR` | `~/SelfHostedAdmin-runners` | runner を入れる場所                                                                             |
+| `DATA_DIR`    | `~/.selfhostedadmin`        | GitHub App の秘密鍵またはトークン、ジョブのログとキャッシュ結果、削除した runner の記録の保存先 |
 
 ## 仕組み
 
@@ -84,7 +84,7 @@ curl -fsSL https://raw.githubusercontent.com/Occam-LLC/SelfHostedAdmin/main/inst
 | キャッシュのヒット/ミス          | `_diag/pages/`(ジョブの実行中に記録)         |
 | runner のディスク使用量          | 各作業フォルダの `du`(最短10分間隔)          |
 
-runner はログを書く前にシークレットを伏せ字にします。SelfHostedAdmin が runner の認証情報ファイルを読むことはありません。GitHub のトークンは、自分のユーザーだけが読めるファイルに保存します。GitHub の呼び出しにだけ使い、画面に出し直すこともありません。ただしジョブは同じユーザーで動くため、このファイルを読めます。トークンの対象は runner が必要なリポジトリだけにし、信頼できるワークフローだけを動かしてください。
+runner はログを書く前にシークレットを伏せ字にします。SelfHostedAdmin が runner の認証情報ファイルを読むことはありません。GitHub App の秘密鍵やトークンは、自分のユーザーだけが読めるファイルに保存します。GitHub の呼び出しにだけ使い、画面に出し直すこともありません。ただしジョブは同じユーザーで動くため、このファイルを読めます。接続の対象は runner が必要なリポジトリだけにし、信頼できるワークフローだけを動かしてください。
 
 ## ほかの端末から使う
 
