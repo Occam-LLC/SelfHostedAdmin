@@ -23,6 +23,7 @@ const runner = (status: RunnerStatus, runningFor?: number) => ({
   directory: "/a",
   name: "a",
   agentId: 1,
+  customLabels: [],
   gitHubUrl: "https://github.com/o/r",
   version: null,
   hasHistory: true,

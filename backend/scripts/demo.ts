@@ -32,7 +32,7 @@ const runners = [
   {
     repository: "acme/payments-api",
     state: "idle",
-    labels: [],
+    labels: ["docker", "arm-fast", "16gb"],
     jobs: [
       ["CI", "integration", 9],
       ["Release", "publish", 3],

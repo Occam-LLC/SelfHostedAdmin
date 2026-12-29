@@ -55,6 +55,8 @@ export const RunnerSchema = z
     firstJobAt: z.iso.datetime().nullable(),
     /** When the runner was registered. */
     addedAt: z.iso.datetime(),
+    /** The labels on GitHub without those every runner gets. Null while GitHub has not told them. */
+    customLabels: z.array(z.string()).nullable(),
   })
   .openapi("Runner");
 export type RunnerResponse = z.infer<typeof RunnerSchema>;
@@ -65,6 +67,7 @@ export const RemovedRunnerSchema = RunnerSchema.pick({
   name: true,
   firstJobAt: true,
   addedAt: true,
+  customLabels: true,
 })
   .extend({ removedAt: z.iso.datetime() })
   .openapi("RemovedRunner");

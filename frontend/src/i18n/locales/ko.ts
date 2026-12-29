@@ -249,6 +249,7 @@ export const ko: Dictionary = {
     job: "워크플로 / 작업",
     repository: "저장소",
     runner: "러너",
+    labelAndRunner: "레이블 / 러너",
     started: "시작",
     duration: "소요 시간",
     runs: "횟수",

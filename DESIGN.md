@@ -108,6 +108,7 @@ Job history is derived from the service `stdout.log` and joined with worker logs
 
 - `_diag` is an internal, undocumented format. A runner update can break parsing, so each source must fail on its own without taking down the dashboard.
 - Steps still to come are not available: the worker log names a step only when it starts.
+- The labels next to a job are those its runner has now, not the ones the job asked for. They are kept with the runner, so they stay known without GitHub and after the runner is removed. The labels every runner has are left out; a runner with no other is shown as `self-hosted`.
 - Queued jobs are not available.
 - Job history and log text start from when SelfHostedAdmin began recording, apart from what the runner's own logs still hold.
 - Credential files (`.credentials*`) are never read.

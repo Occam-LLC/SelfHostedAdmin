@@ -90,6 +90,17 @@ export async function readRemoval(archive: string) {
   return removal;
 }
 
+/** The custom labels GitHub last told, so that they are known without it and after a removal. */
+const LABELS = ".selfhostedadmin-labels";
+
+export const readCustomLabels = async (directory: string) =>
+  (await readJson(join(directory, LABELS), z.array(z.string()))) ?? null;
+
+export async function saveCustomLabels(directory: string, labels: string[]) {
+  // a runner deleted in the meantime must not get a directory again
+  if (existsSync(directory)) await writeJson(join(directory, LABELS), labels);
+}
+
 /** Keeps what the job history of a runner is read from, before the runner is deleted. */
 export async function archiveRunner(directory: string) {
   if (!existsSync(join(directory, ".runner"))) return;
@@ -105,6 +116,9 @@ export async function archiveRunner(directory: string) {
   // names the service log, which stays in ~/Library/Logs when the service is removed
   if (existsSync(join(directory, ".service"))) {
     await copyFile(join(directory, ".service"), join(archive, ".service"));
+  }
+  if (existsSync(join(directory, LABELS))) {
+    await copyFile(join(directory, LABELS), join(archive, LABELS));
   }
   await writeJson(join(archive, REMOVED), {
     addedAt: await readAddedAt(directory),
