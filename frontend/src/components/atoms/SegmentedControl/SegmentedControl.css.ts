@@ -19,12 +19,14 @@ const button = style({
 });
 
 const styles = {
-  root: style({
-    display: "inline-grid",
+  // scrolls sideways where the buttons do not fit
+  root: style({ width: "fit-content", maxWidth: "100%", overflowX: "auto" }),
+  // every button is as wide as the widest one
+  buttons: style({
+    display: "grid",
     gridAutoFlow: "column",
-    justifyContent: "start",
-    maxWidth: "100%",
-    overflowX: "auto",
+    gridAutoColumns: "1fr",
+    width: "max-content",
   }),
   button: styleVariants({
     on: [button, { background: theme.color.series, color: "#ffffff" }],

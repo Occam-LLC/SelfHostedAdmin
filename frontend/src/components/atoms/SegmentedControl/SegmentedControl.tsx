@@ -6,7 +6,7 @@ interface SegmentedControlProps<Value> {
   onChange: (value: Value) => void;
 }
 
-/** One choice out of a few, all visible. */
+/** One choice out of a few, on buttons of the same width. */
 export function SegmentedControl<Value extends PropertyKey>({
   options,
   value,
@@ -14,17 +14,19 @@ export function SegmentedControl<Value extends PropertyKey>({
 }: SegmentedControlProps<Value>) {
   return (
     <div className={styles.root}>
-      {options.map((option) => (
-        <button
-          key={String(option.value)}
-          type="button"
-          aria-pressed={Object.is(option.value, value)}
-          className={styles.button[Object.is(option.value, value) ? "on" : "off"]}
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </button>
-      ))}
+      <div className={styles.buttons}>
+        {options.map((option) => (
+          <button
+            key={String(option.value)}
+            type="button"
+            aria-pressed={Object.is(option.value, value)}
+            className={styles.button[Object.is(option.value, value) ? "on" : "off"]}
+            onClick={() => onChange(option.value)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
