@@ -16,8 +16,8 @@ A web dashboard that installs, watches and removes GitHub self-hosted runners (t
 
 One Bun process running on the runner machine:
 
-- **Runner state** — read from local files and processes. Watching works without a GitHub token.
-- **Runner changes** — registering, removing and reading labels call GitHub's REST API with a token the user saves on the settings screen.
+- **Runner state** — read from local files and processes. Watching works without a connection to GitHub.
+- **Runner changes** — registering, removing and reading labels call GitHub's REST API with a GitHub App the user creates from the settings screen, or with a token saved there.
 - **Service control** — start / stop / restart of runner services through the runner's own `svc.sh`, which uses launchd.
 - **Log access** — tails the live job log in `_diag/pages`. The runner deletes these files after upload, so SelfHostedAdmin keeps its own copy of what it reads.
 - **Web UI** — served by the same process (Hono). Listens on localhost only and has no login of its own.
@@ -47,8 +47,22 @@ A runner takes one job at a time. To run several jobs at once, the user adds sev
 - The worker logs of a removed runner stay in `DATA_DIR/removed-runners` for 30 days, so its jobs stay visible.
 - Every change is an **operation** in `DATA_DIR/operations.json`. It goes on after a restart, and a failed one stays with its reason until it is retried or dismissed.
 - Taking over a runner that was set up by hand moves its directory and keeps its registration, name and labels. How far it has come is kept in that directory, so that a restart in the middle does not leave the runner stopped.
-- The GitHub token is in `DATA_DIR/github.json` with mode 0600. No response, log or environment of a runner contains it. Jobs run as the same user, though, so a workflow can read the file.
+- The keys of the GitHub Apps are in `DATA_DIR/github-apps.json` and the GitHub token is in `DATA_DIR/github.json`, both with mode 0600. No response, log or environment of a runner contains them. Jobs run as the same user, though, so a workflow can read the files.
 - An update builds `main` in a separate worktree, switches to it once that has worked, and ends the process; launchd starts it again. Runners are services of their own and are not affected.
+
+## Connecting GitHub
+
+The user presses one button, creates a GitHub App on GitHub's page and chooses its repositories there. It uses GitHub's [manifest flow](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest):
+
+1. The settings screen asks the server for a manifest and a one-time `state`, and submits the form to GitHub.
+2. GitHub sends the browser back to `/api/github/apps/created` with a code. The server exchanges it for the app's private key and sends the browser on to the choice of repositories. Only the browser has to reach SelfHostedAdmin, so this works on localhost and behind an authenticating proxy.
+3. After the choice GitHub sends the browser back to the settings.
+
+- An app is private to its owner, so that nobody else can install it. Each account or organization that has runners gets an app of its own.
+- It asks for `administration: write`, and in an organization also for `organization_self_hosted_runners: write`. It has no webhook; the manifest names an inactive one only because GitHub may refuse it without a public address.
+- Installation tokens are created when needed, kept in memory only, and replaced before they expire after an hour.
+- The app is used where it has access. A saved token is used everywhere else.
+- Disconnecting forgets the key. The app itself has to be deleted on GitHub, because the API cannot do that.
 
 ## Screens
 

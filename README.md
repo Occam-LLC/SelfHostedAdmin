@@ -57,7 +57,7 @@ On the Mac that should run the jobs, paste this into Terminal once. It installs 
 curl -fsSL https://raw.githubusercontent.com/Occam-LLC/SelfHostedAdmin/main/install.sh | bash
 ```
 
-1. Open http://localhost:43110/settings and connect GitHub. The link there opens GitHub's token form with the permissions already chosen.
+1. Open http://localhost:43110/settings and connect GitHub. The button there opens GitHub with a GitHub App already filled in: create it, choose the repositories, done. Nothing to copy, and nothing that expires. A personal access token works too.
 2. On **Runners**, choose **Add a runner**, enter the repository or organization. Repeat it to run several jobs at once: each runner takes one job at a time.
 3. Delete a runner on its own screen at any time. A runner that has a job finishes it first.
 
@@ -65,11 +65,11 @@ Updates are installed from **Settings** too; runners and their jobs go on meanwh
 
 These environment variables change the defaults:
 
-| Variable      | Default                     | Meaning                                                                                         |
-| ------------- | --------------------------- | ----------------------------------------------------------------------------------------------- |
-| `PORT`        | `43110`                     | Port to listen on                                                                               |
-| `RUNNERS_DIR` | `~/SelfHostedAdmin-runners` | Where the runners are installed                                                                 |
-| `DATA_DIR`    | `~/.selfhostedadmin`        | Where the GitHub token, logs and cache results of jobs, and records of removed runners are kept |
+| Variable      | Default                     | Meaning                                                                                                      |
+| ------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `PORT`        | `43110`                     | Port to listen on                                                                                            |
+| `RUNNERS_DIR` | `~/SelfHostedAdmin-runners` | Where the runners are installed                                                                              |
+| `DATA_DIR`    | `~/.selfhostedadmin`        | Where the GitHub App's key or token, logs and cache results of jobs, and records of removed runners are kept |
 
 ## How it works
 
@@ -84,7 +84,7 @@ These environment variables change the defaults:
 | Cache hits and misses            | `_diag/pages/`, recorded while a job runs          |
 | Disk used by runners             | `du` on each work folder, at most every 10 minutes |
 
-The runner masks secrets before writing its log, and SelfHostedAdmin never reads the runner's credential files. The GitHub token is stored in a file only your user can read, is used only to call GitHub, and is never shown again. Jobs run as the same user and could read that file, so choose only the repositories that need runners, and run only workflows you trust.
+The runner masks secrets before writing its log, and SelfHostedAdmin never reads the runner's credential files. The private key of the GitHub App, or the token, is stored in a file only your user can read, is used only to call GitHub, and is never shown again. Jobs run as the same user and could read that file, so choose only the repositories that need runners, and run only workflows you trust.
 
 ## Access from other devices
 

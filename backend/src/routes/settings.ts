@@ -10,6 +10,14 @@ import {
   updateAppRoute,
 } from "../usecases/manageApp";
 import {
+  createGitHubAppHandler,
+  createGitHubAppRoute,
+  finishGitHubAppHandler,
+  finishGitHubAppRoute,
+  removeGitHubAppHandler,
+  removeGitHubAppRoute,
+} from "../usecases/manageGitHubApps";
+import {
   connectGitHubHandler,
   connectGitHubRoute,
   disconnectGitHubHandler,
@@ -25,6 +33,9 @@ gitHub.openapi(getGitHubStatusRoute, getGitHubStatusHandler);
 gitHub.openapi(connectGitHubRoute, connectGitHubHandler);
 gitHub.openapi(disconnectGitHubRoute, disconnectGitHubHandler);
 gitHub.openapi(listRepositoriesRoute, listRepositoriesHandler);
+gitHub.openapi(createGitHubAppRoute, createGitHubAppHandler);
+gitHub.openapi(finishGitHubAppRoute, finishGitHubAppHandler);
+gitHub.openapi(removeGitHubAppRoute, removeGitHubAppHandler);
 
 export const app = new OpenAPIHono();
 app.openapi(getAppStatusRoute, getAppStatusHandler);

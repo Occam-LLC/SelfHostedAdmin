@@ -57,7 +57,7 @@
 curl -fsSL https://raw.githubusercontent.com/Occam-LLC/SelfHostedAdmin/main/install.sh | bash
 ```
 
-1. 打开 http://localhost:43110/settings 并连接 GitHub。页面上的链接会打开已选好权限的令牌创建页面。
+1. 打开 http://localhost:43110/settings 并连接 GitHub。页面上的按钮会打开已填好内容的 GitHub App 创建页面，创建应用并选择仓库即可。无需复制粘贴，也不会过期。也可以使用令牌连接。
 2. 在 **Runner** 页面选择添加 Runner，输入仓库或组织。一个 Runner 同时只能执行一个作业，需要同时运行几个作业就添加几个。
 3. 可随时在该 Runner 的页面将其删除。正在执行作业的 Runner 会先完成作业。
 
@@ -65,11 +65,11 @@ curl -fsSL https://raw.githubusercontent.com/Occam-LLC/SelfHostedAdmin/main/inst
 
 可以用环境变量更改默认值：
 
-| 环境变量      | 默认值                      | 说明                                                                |
-| ------------- | --------------------------- | ------------------------------------------------------------------- |
-| `PORT`        | `43110`                     | 监听端口                                                            |
-| `RUNNERS_DIR` | `~/SelfHostedAdmin-runners` | Runner 的安装位置                                                   |
-| `DATA_DIR`    | `~/.selfhostedadmin`        | GitHub 令牌、作业日志和缓存结果，以及已删除 Runner 的记录的保存位置 |
+| 环境变量      | 默认值                      | 说明                                                                            |
+| ------------- | --------------------------- | ------------------------------------------------------------------------------- |
+| `PORT`        | `43110`                     | 监听端口                                                                        |
+| `RUNNERS_DIR` | `~/SelfHostedAdmin-runners` | Runner 的安装位置                                                               |
+| `DATA_DIR`    | `~/.selfhostedadmin`        | GitHub App 的私钥或令牌、作业日志和缓存结果，以及已删除 Runner 的记录的保存位置 |
 
 ## 工作原理
 
@@ -84,7 +84,7 @@ curl -fsSL https://raw.githubusercontent.com/Occam-LLC/SelfHostedAdmin/main/inst
 | 缓存命中与未命中            | `_diag/pages/`（作业运行时记录）          |
 | Runner 磁盘占用             | 对各工作目录执行 `du`（最多每10分钟一次） |
 
-Runner 在写入日志前会屏蔽机密信息，SelfHostedAdmin 从不读取 Runner 的凭据文件。GitHub 令牌保存在只有你的用户可读的文件中，仅用于调用 GitHub，不会再次显示。但作业以同一用户运行，可以读取该文件，因此请只选择需要 Runner 的仓库，并只运行可信的工作流。
+Runner 在写入日志前会屏蔽机密信息，SelfHostedAdmin 从不读取 Runner 的凭据文件。GitHub App 的私钥或令牌保存在只有你的用户可读的文件中，仅用于调用 GitHub，不会再次显示。但作业以同一用户运行，可以读取该文件，因此请只选择需要 Runner 的仓库，并只运行可信的工作流。
 
 ## 从其他设备访问
 

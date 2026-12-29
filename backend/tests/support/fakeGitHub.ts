@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, createVerify, generateKeyPairSync } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { arch, platform } from "node:os";
@@ -69,7 +69,23 @@ export function writeRunnerFiles(directory: string, apiUrl: string) {
   }
 }
 
-/** Starts a GitHub that knows some repositories and the token `good`. */
+const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+
+/** Whether a request is signed by the app 7 the way GitHub asks for. */
+function isSignedByApp(authorization: string | undefined) {
+  const [header = "", claims = "", signature = ""] =
+    authorization?.replace("Bearer ", "").split(".") ?? [];
+  const verifier = createVerify("sha256").update(`${header}.${claims}`);
+  if (!verifier.verify(publicKey, signature, "base64url")) return false;
+  const { iss, iat, exp } = JSON.parse(Buffer.from(claims, "base64url").toString());
+  const now = Date.now() / 1000;
+  return iss === "7" && iat <= now && exp > now && exp <= now + 600;
+}
+
+/**
+ * Starts a GitHub that knows some repositories and the token `good`.
+ * The code `new-app` stands for a GitHub App the user has just created for the first owner.
+ */
 export async function startFakeGitHub(root: string, targets = ["owner/repo"]) {
   const state = {
     runners: [] as FakeRunner[],
@@ -78,7 +94,12 @@ export async function startFakeGitHub(root: string, targets = ["owner/repo"]) {
     /** The status of every answer about runners, or 0 for the right ones. */
     failure: 0,
     requests: [] as string[],
+    /** The repositories the GitHub App is installed for. */
+    installed: [] as string[],
+    /** Whether the owner still has the GitHub App. */
+    hasApp: true,
   };
+  const owner = targets[0]?.split("/")[0] ?? "";
   let nextId = 1;
   const register = (target: string, name: string, labels: string[]) => {
     const runner: FakeRunner = {
@@ -113,7 +134,46 @@ export async function startFakeGitHub(root: string, targets = ["owner/repo"]) {
       const labels = url.searchParams.get("labels")?.split(",").filter(Boolean) ?? [];
       return send(200, register(target, url.searchParams.get("name") ?? "", labels).id);
     }
-    if (request.headers.authorization !== "Bearer good") {
+    if (url.pathname === `/users/${owner}`) {
+      return send(200, { login: owner, type: "Organization" });
+    }
+    if (url.pathname === "/users/octocat") {
+      return send(200, { login: "octocat", type: "User" });
+    }
+    if (url.pathname.startsWith("/users/")) return send(404, { message: "Not Found" });
+    if (url.pathname === "/app-manifests/new-app/conversions") {
+      const pem = privateKey.export({ type: "pkcs1", format: "pem" });
+      const account = { login: owner, type: "Organization" };
+      return send(201, { id: 7, slug: "selfhostedadmin-test", pem, owner: account });
+    }
+    if (url.pathname.startsWith("/app") || url.pathname.endsWith("/installation")) {
+      if (!state.hasApp || !isSignedByApp(request.headers.authorization)) {
+        return send(401, { message: "A JSON web token could not be decoded" });
+      }
+      const html_url = `https://github.com/organizations/${owner}/settings/installations/70`;
+      const installation = { id: 70, html_url, suspended_at: null };
+      if (url.pathname === "/app/installations") {
+        return send(200, state.installed.length ? [installation] : []);
+      }
+      if (url.pathname === "/app/installations/70/access_tokens") {
+        const expires_at = new Date(Date.now() + 3600_000).toISOString();
+        return send(201, { token: "installation", expires_at });
+      }
+      const isCovered = state.installed.some(
+        (item) => url.pathname === `/repos/${item}/installation`,
+      );
+      return isCovered ? send(200, installation) : send(404, { message: "Not Found" });
+    }
+    const isApp = request.headers.authorization === "Bearer installation" && state.hasApp;
+    if (isApp && url.pathname === "/installation/repositories") {
+      const repositories = state.installed.map((item) => ({
+        html_url: `https://github.com/${item}`,
+      }));
+      return send(200, { total_count: repositories.length, repositories });
+    }
+    // like the real one, which knows no user behind the token of an app
+    if (isApp && url.pathname.startsWith("/user")) return send(403, { message: "Forbidden" });
+    if (!isApp && request.headers.authorization !== "Bearer good") {
       return send(401, { message: "Bad credentials" });
     }
     if (url.pathname === "/user") return send(200, { login: "octocat" });

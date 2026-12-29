@@ -3,10 +3,10 @@ import { hostname } from "node:os";
 import {
   createRegistrationToken,
   deleteRegisteredRunner,
-  GitHubError,
   listRegisteredRunners,
   toApiPath,
 } from "../../gateways/gitHub";
+import { GitHubError } from "../../gateways/gitHubApi";
 import { listCommandLines } from "../../gateways/processes";
 import {
   configureRunner,

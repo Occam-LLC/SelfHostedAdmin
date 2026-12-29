@@ -1,6 +1,6 @@
 import { createRoute, RouteHandler } from "@hono/zod-openapi";
+import { isGitHubConnected } from "../gateways/gitHub";
 import { jsonResponse } from "../lib/problem";
-import { readGitHubConnection } from "../repositories/gitHubToken";
 import { listUnmanagedRunners } from "../repositories/managedRunners";
 import { readRunnerConfig } from "../repositories/runnerFiles";
 import { RunnerManagementSchema } from "../schemas/runnerManagement";
@@ -20,7 +20,7 @@ export const getRunnerManagementHandler: RouteHandler<typeof getRunnerManagement
 ) => {
   const unmanaged = await listUnmanagedRunners();
   const body = {
-    isConnected: Boolean(await readGitHubConnection()),
+    isConnected: await isGitHubConnected(),
     operations: listOperations(),
     unmanaged: await Promise.all(
       unmanaged.map(async (directory) => {

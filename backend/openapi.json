@@ -593,6 +593,12 @@
       "GitHubStatus": {
         "type": "object",
         "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GitHubApp"
+            }
+          },
           "login": {
             "type": [
               "string",
@@ -620,8 +626,42 @@
           }
         },
         "required": [
+          "apps",
           "login",
           "targets"
+        ]
+      },
+      "GitHubApp": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "repositoriesUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "settingsUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "isInstalled": {
+            "type": "boolean"
+          },
+          "error": {
+            "$ref": "#/components/schemas/OperationError"
+          }
+        },
+        "required": [
+          "id",
+          "owner",
+          "repositoriesUrl",
+          "settingsUrl",
+          "isInstalled",
+          "error"
         ]
       },
       "GitHubConnectRequest": {
@@ -650,6 +690,39 @@
         },
         "required": [
           "repositories"
+        ]
+      },
+      "GitHubAppForm": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "format": "uri"
+          },
+          "manifest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "manifest"
+        ]
+      },
+      "CreateGitHubAppRequest": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,100}$"
+          },
+          "origin": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "owner",
+          "origin"
         ]
       },
       "AppStatus": {
@@ -1193,7 +1266,7 @@
         "tags": [
           "Settings"
         ],
-        "summary": "Get which GitHub account is connected and what it may change",
+        "summary": "Get how GitHub is connected and what may be changed there",
         "responses": {
           "200": {
             "description": "Connection",
@@ -1265,7 +1338,7 @@
         "tags": [
           "Settings"
         ],
-        "summary": "List the repositories the token can add runners to",
+        "summary": "List the repositories that runners can be added to",
         "responses": {
           "200": {
             "description": "Addresses",
@@ -1286,6 +1359,106 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/github/apps": {
+      "post": {
+        "operationId": "createGitHubApp",
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Get the form that creates a GitHub App for an account",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGitHubAppRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the browser sends to GitHub",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAppForm"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "GitHub does not know the account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/github/apps/created": {
+      "get": {
+        "operationId": "finishGitHubApp",
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Save the app GitHub has created, and go on to the choice of repositories",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "required": false,
+            "name": "code",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "required": false,
+            "name": "state",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To GitHub, or back to the settings with the reason"
+          }
+        }
+      }
+    },
+    "/api/github/apps/{appId}": {
+      "delete": {
+        "operationId": "removeGitHubApp",
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Forget the private key of a GitHub App",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d+$"
+            },
+            "required": true,
+            "name": "appId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Forgotten"
           }
         }
       }
