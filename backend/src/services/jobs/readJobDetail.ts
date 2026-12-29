@@ -1,4 +1,3 @@
-import { basename } from "node:path";
 import { findCacheRecord } from "../../repositories/cacheRecords";
 import { readSavedLogState } from "../../repositories/jobLogs";
 import { findLatestWorkerLog, listWorkerLogs, readWorkerLog } from "../../repositories/runnerFiles";
@@ -16,7 +15,7 @@ export async function readJobDetail(
   directory: string,
   jobId: string,
   commandLines: string[],
-): Promise<JobDetailResponse | undefined> {
+): Promise<Omit<JobDetailResponse, "runnerId" | "instance"> | undefined> {
   const logs = (await listWorkerLogs(directory)).reverse();
   for (const log of logs) {
     const job = await describeWorkerLog(directory, log);
@@ -35,7 +34,6 @@ export async function readJobDetail(
     const record = history.find((item) => item.id === jobId);
     return {
       id: jobId,
-      runnerId: basename(directory),
       name: job.name,
       workflow: job.workflow,
       repository: job.repository,

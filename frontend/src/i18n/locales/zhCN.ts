@@ -45,12 +45,17 @@ export const zhCN: Dictionary = {
     version: "版本",
     target: "注册目标",
     directory: "目录",
+    labels: "标签",
+    labelsUnknown: "GitHub 尚未确认",
+    number: "编号",
+    gitHubName: "GitHub 上的名称",
     recentJobs: "最近的作业",
     allJobs: "查看全部",
   },
   operation: {
     heading: "正在变更",
-    add: (target) => `为 ${target} 添加 Runner`,
+    add: (runner, address) => `添加 ${runner}（${address}）`,
+    resize: (runner, count) => `将 ${runner} 的并行数改为 ${count}`,
     kind: {
       DELETE: (runner) => `删除 ${runner}`,
       FORGET: (runner) => `仅从本机删除 ${runner}`,
@@ -85,7 +90,7 @@ export const zhCN: Dictionary = {
     FAILED: "未能执行",
   },
   takeOver: {
-    heading: (count) => `有 ${count} 个 Runner 尚未纳入管理`,
+    heading: "有 Runner 尚未纳入管理",
     start: "接管",
     note: "手动安装的 Runner 在接管之前不会出现在其他页面。名称、标签和历史记录都会保留,正在运行的作业会先完成。",
   },
@@ -94,21 +99,20 @@ export const zhCN: Dictionary = {
     stop: "停止",
     restart: "重启",
     delete: "删除",
-    afterJob: "将在当前作业完成后执行",
+    afterJob: "将在运行中的作业完成后执行",
     connectToDelete: "连接 GitHub 后才能删除",
     forget: "仅从本机删除",
     forgetNote:
       "GitHub 未能删除该 Runner。如果仓库已不存在，可以仅从本机删除。若 GitHub 上仍有注册，会显示为离线。",
-    confirm: (runner) => `删除 ${runner}?过去的作业会保留 30 天。`,
-    last: "这是该注册目标的最后一个 Runner,相关作业将不再在这台机器上运行。",
+    confirm: (runner, instances) =>
+      `删除 ${runner}？${instances} 将从 GitHub 和本机同时删除。过去的作业会保留 30 天。`,
   },
   parallelism: {
     heading: "并行数",
     decrease: "减少",
     increase: "增加",
-    stopped: (count) => `其中 ${count} 个已停止`,
-    note: (labels) =>
-      `一个 Runner 同时只能执行一个作业。这是注册目标和标签(${labels})相同的 Runner 数量。`,
+    note: "该 Runner 可同时执行的作业数。",
+    unknownLabels: "无法从 GitHub 确认该 Runner 的标签，因此不能更改。请检查连接是否包含其仓库。",
     notConnected: "连接 GitHub 后即可更改",
   },
   newRunner: {
@@ -118,7 +122,7 @@ export const zhCN: Dictionary = {
     targetMissing: "不在列表中?请在设置中添加仓库",
     labels: "附加标签(可选)",
     labelsNote: "用逗号分隔。操作系统和架构标签会自动添加。",
-    parallelismNote: "将添加这么多 Runner。一个 Runner 同时只能执行一个作业。",
+    exists: "已有相同注册目标和标签的 Runner。并行数可在该 Runner 的页面更改。",
     notConnected: "连接 GitHub 后即可添加和删除 Runner。",
   },
   gitHub: {
@@ -209,11 +213,13 @@ export const zhCN: Dictionary = {
     critical: "✕ 需要处理",
     warning: "! 注意",
     stopped: (runner) => `${runner} 已停止`,
+    partlyStopped: (runner, stopped, total) =>
+      `${runner} 的并行数 ${total} 中有 ${stopped} 个已停止`,
     slow: (job, usual) => `${job} 的运行时间已超过通常值（${usual}）的两倍`,
     failures: (count) => `最近24小时内有 ${count} 个作业失败`,
     disk: "磁盘可用空间不足 10%",
-    change: "添加或删除 Runner 失败",
-    unmanaged: (count) => `有 ${count} 个 Runner 尚未纳入管理`,
+    change: "更改 Runner 失败",
+    unmanaged: "有 Runner 尚未纳入管理",
   },
   stats: {
     heading: "最近24小时",

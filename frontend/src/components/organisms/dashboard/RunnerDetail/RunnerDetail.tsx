@@ -1,16 +1,15 @@
 import { Link } from "wouter";
-import { Badge } from "@components/atoms/Badge";
 import { Card } from "@components/atoms/Card";
 import { Col } from "@components/atoms/Col";
 import { Grid } from "@components/atoms/Grid";
 import { Row } from "@components/atoms/Row";
 import { Text } from "@components/atoms/Text";
-import { HistoryGap, JobTable, RunningJobs } from "@components/organisms/job";
+import { HistoryGap, JobTable } from "@components/organisms/job";
 import { Parallelism, RunnerActions } from "@components/organisms/management";
-import { StorageBreakdown } from "@components/organisms/runner";
-import { runnerStatuses } from "@configs/runnerStatuses";
-import { JobResult, RunnerStatus } from "@generated/api";
+import { RunnerStates, StorageBreakdown } from "@components/organisms/runner";
+import { JobResult } from "@generated/api";
 import { useI18n } from "@i18n";
+import { findRunner } from "@utils/findRunner";
 import { filterJobs, insightsHref, jobsHref } from "@utils/jobFilter";
 import { Period } from "@utils/jobStats";
 import { DataGate } from "../DataGate";
@@ -22,15 +21,15 @@ interface RunnerDetailProps {
 
 const RECENT = 5;
 
-/** One runner itself: its state, its registration and its disk use. Jobs are only linked. */
+/** One runner itself: its state, its parallelism, its registration and its disk use. */
 export function RunnerDetail({ runnerId }: RunnerDetailProps) {
   const { t } = useI18n();
   return (
     <DataGate>
       {({ runners, jobs, now }) => {
-        const runner = runners.find(({ id }) => id === runnerId);
+        const runner = findRunner(runners, runnerId);
         if (!runner) return <NotFound list={{ href: "/runners", name: "runners" }} />;
-        const all = { runnerId, period: Period.Month };
+        const all = { runnerId: runner.id, period: Period.Month };
         const recent = filterJobs(jobs, all, now)
           .filter((job) => job.result !== JobResult.RUNNING)
           .slice(0, RECENT);
@@ -43,8 +42,12 @@ export function RunnerDetail({ runnerId }: RunnerDetailProps) {
               </a>
             ),
           },
-          { label: t.runner.version, value: runner.version ?? "—" },
-          { label: t.runner.directory, value: runner.directory },
+          {
+            label: t.runner.labels,
+            value: runner.customLabels
+              ? ["self-hosted", ...runner.customLabels].join(", ")
+              : t.runner.labelsUnknown,
+          },
         ];
         return (
           <>
@@ -52,9 +55,7 @@ export function RunnerDetail({ runnerId }: RunnerDetailProps) {
               <Col gap="md">
                 <Row>
                   <Text size="lg">{runner.name}</Text>
-                  <Badge color={runnerStatuses[runner.status].color}>
-                    {t.runnerStatus[runner.status]}
-                  </Badge>
+                  <RunnerStates runner={runner} />
                 </Row>
                 <Grid min="tile">
                   {facts.map((fact) => (
@@ -69,11 +70,8 @@ export function RunnerDetail({ runnerId }: RunnerDetailProps) {
                 <RunnerActions key={runner.id} runner={runner} />
               </Col>
             </Card>
-            <Parallelism key={runner.id} runner={runner} runners={runners} />
-            {runner.status === RunnerStatus.BUSY && (
-              <RunningJobs runners={[runner]} jobs={jobs} now={now} />
-            )}
-            <StorageBreakdown runnerId={runnerId} />
+            <Parallelism key={runner.id} runner={runner} now={now} />
+            <StorageBreakdown runnerId={runner.id} />
             <Card>
               <Col gap="md">
                 <Row>

@@ -15,6 +15,7 @@ const now = Date.parse("2026-01-02T12:30:00Z");
 const job = (minutesAgo: number, minutes: number, result: JobResult, name = "build") => ({
   id: null,
   runnerId: "r",
+  instance: { name: "r-1", number: 1 },
   name,
   result,
   startedAt: new Date(now - minutesAgo * 60_000).toISOString(),

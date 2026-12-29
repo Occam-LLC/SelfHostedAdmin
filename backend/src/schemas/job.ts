@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import { CacheLookupSchema } from "./cache";
-import { StepSchema } from "./runner";
+import { InstanceNameSchema, StepSchema } from "./runner";
 
 export const JobResult = {
   Running: "RUNNING",
@@ -16,6 +16,8 @@ export const JobRecordSchema = z
     /** Null when the runner has deleted the worker log. */
     id: z.string().nullable(),
     runnerId: z.string(),
+    /** The one of the runner that ran the job. */
+    instance: InstanceNameSchema,
     name: z.string(),
     result: z.enum(JobResult).openapi("JobResult"),
     startedAt: z.iso.datetime(),

@@ -33,44 +33,18 @@
           "id": {
             "type": "string"
           },
-          "directory": {
-            "type": "string"
+          "otherIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "name": {
             "type": "string"
           },
-          "agentId": {
-            "type": "integer"
-          },
           "gitHubUrl": {
             "type": "string",
             "format": "uri"
-          },
-          "status": {
-            "$ref": "#/components/schemas/RunnerStatus"
-          },
-          "currentJob": {
-            "$ref": "#/components/schemas/Job"
-          },
-          "version": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "hasHistory": {
-            "type": "boolean"
-          },
-          "firstJobAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "addedAt": {
-            "type": "string",
-            "format": "date-time"
           },
           "customLabels": {
             "type": [
@@ -80,21 +54,82 @@
             "items": {
               "type": "string"
             }
+          },
+          "parallelism": {
+            "type": "integer"
+          },
+          "instances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Instance"
+            }
+          },
+          "removedInstances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RemovedInstance"
+            }
           }
         },
         "required": [
           "id",
-          "directory",
+          "otherIds",
           "name",
-          "agentId",
           "gitHubUrl",
-          "status",
-          "currentJob",
-          "version",
-          "hasHistory",
-          "firstJobAt",
-          "addedAt",
-          "customLabels"
+          "customLabels",
+          "parallelism",
+          "instances",
+          "removedInstances"
+        ]
+      },
+      "Instance": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/InstanceName"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "directory": {
+                "type": "string"
+              },
+              "status": {
+                "$ref": "#/components/schemas/RunnerStatus"
+              },
+              "currentJob": {
+                "$ref": "#/components/schemas/Job"
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hasHistory": {
+                "type": "boolean"
+              },
+              "firstJobAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "addedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "directory",
+              "status",
+              "currentJob",
+              "version",
+              "hasHistory",
+              "firstJobAt",
+              "addedAt"
+            ]
+          }
         ]
       },
       "RunnerStatus": {
@@ -164,14 +199,35 @@
           "stepCount"
         ]
       },
-      "RemovedRunner": {
+      "InstanceName": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "name": {
             "type": "string"
+          },
+          "number": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "number"
+        ]
+      },
+      "RemovedInstance": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "firstJobAt": {
             "type": [
@@ -184,27 +240,46 @@
             "type": "string",
             "format": "date-time"
           },
-          "customLabels": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "string"
-            }
-          },
           "removedAt": {
             "type": "string",
             "format": "date-time"
           }
         },
         "required": [
-          "id",
           "name",
+          "number",
           "firstJobAt",
           "addedAt",
-          "customLabels",
           "removedAt"
+        ]
+      },
+      "RemovedRunner": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "otherIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "removedInstances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RemovedInstance"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "otherIds",
+          "name",
+          "removedInstances"
         ]
       },
       "Operation": {
@@ -220,36 +295,9 @@
             "type": "string",
             "format": "uri"
           },
-          "runnerId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "customLabels": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "string"
-            }
-          },
-          "runnerGroupId": {
+          "parallelism": {
             "type": [
               "integer",
-              "null"
-            ]
-          },
-          "peerId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "runnerName": {
-            "type": [
-              "string",
               "null"
             ]
           },
@@ -258,25 +306,33 @@
           },
           "error": {
             "$ref": "#/components/schemas/OperationError"
+          },
+          "runnerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runnerName": {
+            "type": "string"
           }
         },
         "required": [
           "id",
           "kind",
           "gitHubUrl",
-          "runnerId",
-          "customLabels",
-          "runnerGroupId",
-          "peerId",
-          "runnerName",
+          "parallelism",
           "phase",
-          "error"
+          "error",
+          "runnerId",
+          "runnerName"
         ]
       },
       "OperationKind": {
         "type": "string",
         "enum": [
           "ADD",
+          "RESIZE",
           "DELETE",
           "FORGET",
           "START",
@@ -340,7 +396,7 @@
           "error"
         ]
       },
-      "AddRunnersRequest": {
+      "AddRunnerRequest": {
         "type": "object",
         "properties": {
           "gitHubUrl": {
@@ -354,48 +410,29 @@
             },
             "maxItems": 50
           },
-          "count": {
+          "parallelism": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 10
+            "maximum": 20
           }
         },
         "required": [
           "gitHubUrl",
           "customLabels",
-          "count"
+          "parallelism"
         ]
       },
-      "RunnerGroup": {
+      "ParallelismRequest": {
         "type": "object",
         "properties": {
-          "labels": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "parallelism": {
-            "type": "integer"
-          },
-          "runnerIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "additionIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
           }
         },
         "required": [
-          "labels",
-          "parallelism",
-          "runnerIds",
-          "additionIds"
+          "parallelism"
         ]
       },
       "RunnerActionRequest": {
@@ -490,6 +527,9 @@
           "runnerId": {
             "type": "string"
           },
+          "instance": {
+            "$ref": "#/components/schemas/InstanceName"
+          },
           "name": {
             "type": "string"
           },
@@ -539,6 +579,7 @@
         "required": [
           "id",
           "runnerId",
+          "instance",
           "name",
           "result",
           "startedAt",
@@ -986,114 +1027,21 @@
         }
       },
       "post": {
-        "operationId": "addRunners",
+        "operationId": "addRunner",
         "tags": [
           "Runner management"
         ],
-        "summary": "Install runners on this machine",
+        "summary": "Install a runner on this machine",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddRunnersRequest"
+                "$ref": "#/components/schemas/AddRunnerRequest"
               }
             }
           }
         },
-        "responses": {
-          "202": {
-            "description": "The changes go on in the background",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Operation"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "No connection to GitHub",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/runners/{runnerId}/group": {
-      "get": {
-        "operationId": "getRunnerGroup",
-        "tags": [
-          "Runner management"
-        ],
-        "summary": "Get the runners that take the same jobs as this one",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "runnerId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Group",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunnerGroup"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "GitHub could not be asked, or does not know the runner",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such runner",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "addToRunnerGroup",
-        "tags": [
-          "Runner management"
-        ],
-        "summary": "Install one more runner that takes the same jobs as this one",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "runnerId",
-            "in": "path"
-          }
-        ],
         "responses": {
           "202": {
             "description": "The change goes on in the background",
@@ -1106,7 +1054,68 @@
             }
           },
           "400": {
-            "description": "GitHub could not be asked, or does not know the runner",
+            "description": "GitHub is not connected, or has not told the labels of the runners there",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There is a runner with this address and these labels already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runners/{runnerId}/parallelism": {
+      "put": {
+        "operationId": "setParallelism",
+        "tags": [
+          "Runner management"
+        ],
+        "summary": "Set how many jobs a runner takes at a time",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "runnerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParallelismRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The change goes on in the background",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "GitHub is not connected, or has not told the labels of the runner",
             "content": {
               "application/json": {
                 "schema": {
@@ -1117,6 +1126,16 @@
           },
           "404": {
             "description": "No such runner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The runner is being changed already",
             "content": {
               "application/json": {
                 "schema": {
@@ -1168,7 +1187,7 @@
         "tags": [
           "Runner management"
         ],
-        "summary": "Delete, start, stop or restart a runner once it has no job. FORGET deletes without asking GitHub",
+        "summary": "Delete, start, stop or restart a runner once its jobs are done. FORGET deletes without asking GitHub",
         "parameters": [
           {
             "schema": {

@@ -1,4 +1,5 @@
-import { JobRecord, JobResult } from "@generated/api";
+import { JobRecord, JobResult, RemovedRunner, Runner } from "@generated/api";
+import { findRunner } from "./findRunner";
 import { JobType, Period, periodStart, typeKey } from "./jobStats";
 import { oneOf } from "./oneOf";
 
@@ -29,6 +30,15 @@ export function readFilter(params: URLSearchParams): JobFilter {
   };
 }
 
+/** Replaces the id of a runner that has another one by now. */
+export const resolveRunner = <T extends Pick<JobFilter, "runnerId">>(
+  filter: T,
+  runners: (Runner | RemovedRunner)[],
+): T => ({
+  ...filter,
+  runnerId: filter.runnerId && (findRunner(runners, filter.runnerId)?.id ?? filter.runnerId),
+});
+
 /** Writes a filter as a query string, leaving out what is not narrowed. */
 export function writeFilter({
   period = DEFAULT_PERIOD,
@@ -56,7 +66,9 @@ export const jobsHref = (filter: Partial<JobFilter> = {}) =>
 export const insightsHref = (filter: Partial<JobFilter> = {}) =>
   withQuery("/insights", writeFilter(filter));
 export const jobHref = (jobId: string) => `/jobs/${jobId}`;
-export const runnerHref = (runnerId: string) => `/runners/${encodeURIComponent(runnerId)}`;
+/** Ids are made for addresses. The characters that may stand there stay readable. */
+export const runnerHref = (runnerId: string) =>
+  `/runners/${encodeURIComponent(runnerId).replace(/%(2C|40)/g, decodeURIComponent)}`;
 
 /** The time of the newest thing that is known about `jobs`, by the runners' own clock. */
 export const lastChange = (jobs: JobRecord[]) =>
@@ -88,7 +100,8 @@ export const filterJobsAsOf = (jobs: JobRecord[], filter: Partial<JobFilter>, ti
   });
 
 /** Names a job in every state it goes through. A job's id is not known from the start. */
-export const jobKey = ({ runnerId, startedAt }: JobRecord) => `${runnerId} ${startedAt}`;
+export const jobKey = ({ runnerId, instance, startedAt }: JobRecord) =>
+  JSON.stringify([runnerId, instance.name, startedAt]);
 
 /** The jobs that `keys` name, in that order. */
 export function pickJobs(jobs: JobRecord[], keys: string[]) {

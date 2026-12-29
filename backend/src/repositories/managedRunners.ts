@@ -52,18 +52,29 @@ export async function listRemovedRunners() {
   return existsSync(removedRoot()) ? await findRunnerDirectories(removedRoot()) : [];
 }
 
+export const isShown = (directory: string) => !isUnlisted(directory);
 export const hideRunner = (directory: string) => writeFile(join(directory, UNLISTED), "");
 export const showRunner = (directory: string) => rm(join(directory, UNLISTED), { force: true });
+
+/** Marks a runner GitHub has been told to forget, so that a restart finishes it and no other one. */
+const LEAVING = ".selfhostedadmin-leaving";
+export const isLeaving = (directory: string) => existsSync(join(directory, LEAVING));
+export const markLeaving = (directory: string) => writeFile(join(directory, LEAVING), "");
+export const unmarkLeaving = (directory: string) => rm(join(directory, LEAVING), { force: true });
 
 const counterFile = () => join(env.DATA_DIR, "runner-number.json");
 let numbering: Promise<number> = Promise.resolve(0);
 
-/** Returns a number no runner has had. A reused one would mix up the histories of two runners. */
-export function takeRunnerNumber() {
+/**
+ * Returns a number no runner has had. A reused one would mix up the histories of two runners.
+ * `used` are the ones of runners that were not numbered here.
+ */
+export function takeRunnerNumber(used: Set<number> = new Set()) {
   numbering = numbering
     .catch(() => 0)
     .then(async () => {
-      const next = ((await readJson(counterFile(), z.number().int())) ?? 0) + 1;
+      let next = ((await readJson(counterFile(), z.number().int())) ?? 0) + 1;
+      while (used.has(next)) next++;
       await writeJson(counterFile(), next);
       return next;
     });
@@ -90,15 +101,22 @@ export async function readRemoval(archive: string) {
   return removal;
 }
 
-/** The custom labels GitHub last told, so that they are known without it and after a removal. */
-const LABELS = ".selfhostedadmin-labels";
+/** What GitHub last told, so that it is known without it and after a removal. */
+const REGISTRATION = ".selfhostedadmin-registration";
+const RegistrationSchema = z.object({
+  /** Without the labels every runner gets. */
+  customLabels: z.array(z.string()),
+  /** The runner group of an organization. Null for its default one. */
+  runnerGroupId: z.number().int().nullable(),
+});
+type Registration = z.infer<typeof RegistrationSchema>;
 
-export const readCustomLabels = async (directory: string) =>
-  (await readJson(join(directory, LABELS), z.array(z.string()))) ?? null;
+export const readRegistration = (directory: string) =>
+  readJson(join(directory, REGISTRATION), RegistrationSchema);
 
-export async function saveCustomLabels(directory: string, labels: string[]) {
+export async function saveRegistration(directory: string, registration: Registration) {
   // a runner deleted in the meantime must not get a directory again
-  if (existsSync(directory)) await writeJson(join(directory, LABELS), labels);
+  if (existsSync(directory)) await writeJson(join(directory, REGISTRATION), registration);
 }
 
 /** Keeps what the job history of a runner is read from, before the runner is deleted. */
@@ -117,8 +135,8 @@ export async function archiveRunner(directory: string) {
   if (existsSync(join(directory, ".service"))) {
     await copyFile(join(directory, ".service"), join(archive, ".service"));
   }
-  if (existsSync(join(directory, LABELS))) {
-    await copyFile(join(directory, LABELS), join(archive, LABELS));
+  if (existsSync(join(directory, REGISTRATION))) {
+    await copyFile(join(directory, REGISTRATION), join(archive, REGISTRATION));
   }
   await writeJson(join(archive, REMOVED), {
     addedAt: await readAddedAt(directory),

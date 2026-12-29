@@ -8,24 +8,23 @@ const kinds: Record<string, StorageKind> = {
   _actions: StorageKind.Actions,
 };
 
-/** Measures what one runner keeps in its work folder, largest first. */
+/** Measures what is in the work folder of one directory. */
 export async function measureStorage(directory: string) {
   const paths = await findWorkDirectories(directory);
   const sizes = await measureDiskUsage(paths);
-  const runnerId = basename(directory);
-  const items: StorageItem[] = [];
+  const items: Omit<StorageItem, "runnerId">[] = [];
   let otherBytes = 0;
 
   for (const [path, sizeBytes] of sizes) {
     const name = basename(path);
     const kind = kinds[name];
-    if (kind) items.push({ runnerId, kind, name: null, sizeBytes });
+    if (kind) items.push({ kind, name: null, sizeBytes });
     // the runner's own folders start with an underscore, the rest are named after repositories
     else if (name.startsWith("_")) otherBytes += sizeBytes;
-    else items.push({ runnerId, kind: StorageKind.Workspace, name, sizeBytes });
+    else items.push({ kind: StorageKind.Workspace, name, sizeBytes });
   }
   if (otherBytes > 0) {
-    items.push({ runnerId, kind: StorageKind.Other, name: null, sizeBytes: otherBytes });
+    items.push({ kind: StorageKind.Other, name: null, sizeBytes: otherBytes });
   }
-  return items.sort((a, b) => b.sizeBytes - a.sizeBytes);
+  return items;
 }

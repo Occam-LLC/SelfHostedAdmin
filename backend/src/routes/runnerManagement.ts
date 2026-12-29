@@ -1,19 +1,17 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import {
-  addRunnersHandler,
-  addRunnersRoute,
-  addToRunnerGroupHandler,
-  addToRunnerGroupRoute,
+  addRunnerHandler,
+  addRunnerRoute,
   cancelOperationHandler,
   cancelOperationRoute,
   changeRunnerHandler,
   changeRunnerRoute,
-  getRunnerGroupHandler,
-  getRunnerGroupRoute,
   importRunnersHandler,
   importRunnersRoute,
   retryOperationHandler,
   retryOperationRoute,
+  setParallelismHandler,
+  setParallelismRoute,
 } from "../usecases/changeRunners";
 import {
   getRunnerManagementHandler,
@@ -24,9 +22,8 @@ export const runnerManagement = new OpenAPIHono();
 runnerManagement.openapi(getRunnerManagementRoute, getRunnerManagementHandler);
 
 export const runnerOperations = new OpenAPIHono();
-runnerOperations.openapi(addRunnersRoute, addRunnersHandler);
-runnerOperations.openapi(getRunnerGroupRoute, getRunnerGroupHandler);
-runnerOperations.openapi(addToRunnerGroupRoute, addToRunnerGroupHandler);
+runnerOperations.openapi(addRunnerRoute, addRunnerHandler);
+runnerOperations.openapi(setParallelismRoute, setParallelismHandler);
 runnerOperations.openapi(importRunnersRoute, importRunnersHandler);
 runnerOperations.openapi(changeRunnerRoute, changeRunnerHandler);
 

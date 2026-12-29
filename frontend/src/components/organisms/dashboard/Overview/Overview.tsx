@@ -1,6 +1,6 @@
 import { Text } from "@components/atoms/Text";
 import { JobSummary, RunningJobs } from "@components/organisms/job";
-import { RunnerCounts } from "@components/organisms/runner";
+import { RunnerOverview } from "@components/organisms/runner";
 import { useI18n } from "@i18n";
 import { Period } from "@utils/jobStats";
 import { AlertList } from "../AlertList";
@@ -15,7 +15,7 @@ export function Overview() {
         <>
           <AlertList runners={runners} jobs={jobs} now={now} />
           <RunningJobs runners={runners} jobs={jobs} now={now} />
-          <RunnerCounts runners={runners} />
+          <RunnerOverview runners={runners} />
           <Text size="lg">{t.stats.heading}</Text>
           <JobSummary jobs={jobs} filter={{ period: Period.Day, runnerId: null }} now={now} />
         </>

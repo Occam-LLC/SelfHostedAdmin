@@ -39,39 +39,65 @@ export const JobSchema = z
   .openapi("Job");
 export type Job = z.infer<typeof JobSchema>;
 
-export const RunnerSchema = z
+/** Names one of the runners registered on GitHub that make up a runner of the screens. */
+export const InstanceNameSchema = z
   .object({
-    id: z.string(),
-    directory: z.string(),
+    /** The name GitHub has for it. */
     name: z.string(),
-    agentId: z.number().int(),
-    gitHubUrl: z.url(),
-    status: z.enum(RunnerStatus).openapi("RunnerStatus"),
-    currentJob: JobSchema.nullable(),
-    version: z.string().nullable(),
-    /** False when the runner's service keeps no log, so its finished jobs are not known. */
-    hasHistory: z.boolean(),
-    /** When the oldest job in the runner's service log started. */
-    firstJobAt: z.iso.datetime().nullable(),
-    /** When the runner was registered. */
-    addedAt: z.iso.datetime(),
-    /** The labels on GitHub without those every runner gets. Null while GitHub has not told them. */
-    customLabels: z.array(z.string()).nullable(),
+    /** What the screens show instead of the name, if it has one. Never that of another instance. */
+    number: z.number().int().nullable(),
   })
-  .openapi("Runner");
-export type RunnerResponse = z.infer<typeof RunnerSchema>;
+  .openapi("InstanceName");
 
-/** A runner that is gone, whose jobs stay in the history for 30 days. */
-export const RemovedRunnerSchema = RunnerSchema.pick({
-  id: true,
+export const InstanceSchema = InstanceNameSchema.extend({
+  directory: z.string(),
+  status: z.enum(RunnerStatus).openapi("RunnerStatus"),
+  currentJob: JobSchema.nullable(),
+  version: z.string().nullable(),
+  /** False when its service keeps no log, so its finished jobs are not known. */
+  hasHistory: z.boolean(),
+  /** When the oldest job in its service log started. */
+  firstJobAt: z.iso.datetime().nullable(),
+  /** When it was registered. */
+  addedAt: z.iso.datetime(),
+}).openapi("Instance");
+export type InstanceResponse = z.infer<typeof InstanceSchema>;
+
+/** One that is gone, whose jobs stay in the history for 30 days. */
+export const RemovedInstanceSchema = InstanceSchema.pick({
   name: true,
+  number: true,
   firstJobAt: true,
   addedAt: true,
-  customLabels: true,
 })
   .extend({ removedAt: z.iso.datetime() })
-  .openapi("RemovedRunner");
-export type RemovedRunnerResponse = z.infer<typeof RemovedRunnerSchema>;
+  .openapi("RemovedInstance");
+
+/** What takes the jobs for the same labels, address and runner group, as many at a time as it has instances. */
+export const RunnerSchema = z
+  .object({
+    /** Its labels, as they stand in addresses. */
+    id: z.string(),
+    /** What the id is while other runners have the same labels, or have not. */
+    otherIds: z.array(z.string()),
+    name: z.string(),
+    gitHubUrl: z.url(),
+    /** Without the labels every runner gets. Null while GitHub has not told them. */
+    customLabels: z.array(z.string()).nullable(),
+    /** The number of instances once the change that is going on has finished. */
+    parallelism: z.number().int(),
+    instances: z.array(InstanceSchema),
+    removedInstances: z.array(RemovedInstanceSchema),
+  })
+  .openapi("Runner");
+
+/** A runner without instances, whose jobs stay in the history for 30 days. */
+export const RemovedRunnerSchema = RunnerSchema.pick({
+  id: true,
+  otherIds: true,
+  name: true,
+  removedInstances: true,
+}).openapi("RemovedRunner");
 
 export const RunnerListSchema = z
   .object({ runners: z.array(RunnerSchema), removed: z.array(RemovedRunnerSchema) })

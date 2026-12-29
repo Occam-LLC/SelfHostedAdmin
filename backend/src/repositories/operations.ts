@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { env } from "../lib/env";
 import { readJson, writeJson } from "../lib/jsonFile";
-import { Operation, OperationSchema } from "../schemas/operation";
+import { Operation, StoredOperationSchema } from "../schemas/operation";
 
 const file = () => join(env.DATA_DIR, "operations.json");
 let saving = Promise.resolve();
@@ -11,7 +11,7 @@ let saving = Promise.resolve();
 export async function loadOperations() {
   const saved = (await readJson(file(), z.array(z.unknown()))) ?? [];
   return saved.flatMap((item) => {
-    const { data, error } = OperationSchema.safeParse(item);
+    const { data, error } = StoredOperationSchema.safeParse(item);
     if (error) console.error("skipping an operation that cannot be read:", error);
     return data ?? [];
   });

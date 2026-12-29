@@ -27,22 +27,28 @@ import {
   deleteRunnerDirectory,
   finishTakeover,
   hideRunner,
+  isShown,
+  markLeaving,
   moveRunnerBack,
   moveRunnerIn,
   readTakeover,
+  saveRegistration,
   saveTakeover,
   showRunner,
   takeRunnerNumber,
   undoTakeover,
+  unmarkLeaving,
 } from "../../repositories/managedRunners";
-import { readRunnerConfig } from "../../repositories/runnerFiles";
+import { listWorkerLogs, readRunnerConfig } from "../../repositories/runnerFiles";
 import { Operation, OperationPhase } from "../../schemas/operation";
 import { RunnerStatus } from "../../schemas/runner";
 import { detectStatus } from "../runners/detectStatus";
+import { findNumber } from "../runners/groupInstances";
+import { listInstances } from "../runners/listRunnerGroups";
 import { forgetRegistered } from "../runners/readRegistered";
 import { DiskFullError, TimeoutError } from "./describeError";
 
-const POLL_MS = 3000;
+export const POLL_MS = 3000;
 const CONNECT_TIMEOUT_MS = 2 * 60_000;
 const STOP_TIMEOUT_MS = 60_000;
 const START_TIMEOUT_MS = 30_000;
@@ -54,7 +60,7 @@ export type Context = {
   operation: Operation;
   signal: AbortSignal;
   /** Tells the user what is going on. */
-  report: (phase: OperationPhase, runnerName?: string) => void;
+  report: (phase: OperationPhase) => void;
 };
 
 /** GitHub refuses to delete a runner that has a job. */
@@ -91,8 +97,8 @@ async function startAndWait(directory: string) {
 }
 
 /** Removes a runner from this machine, without asking GitHub. */
-async function deleteLocally(directory: string) {
-  await archiveRunner(directory);
+async function deleteLocally(directory: string, isArchived = true) {
+  if (isArchived) await archiveRunner(directory);
   await uninstallService(directory);
   await waitUntilStopped(directory);
   await deleteRunnerDirectory(directory);
@@ -103,6 +109,7 @@ async function deleteLocally(directory: string) {
  * Returns false when the runner has a job, in which case it stays.
  */
 export async function dismantleRunner(directory: string) {
+  const wasShown = isShown(directory);
   await hideRunner(directory);
   const config = await readRunnerConfig(directory).catch(() => undefined);
   try {
@@ -116,12 +123,19 @@ export async function dismantleRunner(directory: string) {
     await uninstallService(directory);
     throw error;
   }
-  await deleteLocally(directory);
+  // one that nobody has seen and that had no job leaves nothing to look back at
+  await deleteLocally(directory, wasShown || (await listWorkerLogs(directory)).length > 0);
   return true;
 }
 
-/** Installs one more runner, or cleans up and throws. `peer` is one with the same address. */
-export async function addRunner(context: Context, peer: string | undefined) {
+/**
+ * Installs one more instance and returns its directory, or cleans up and throws.
+ * `peer` is one whose environment it gets. With `isStopped` it is not seen before it is stopped.
+ */
+export async function addRunner(
+  context: Context,
+  { peer, isStopped }: { peer: string | undefined; isStopped: boolean },
+) {
   const { operation, report, signal } = context;
   const { gitHubUrl, runnerGroupId } = operation;
   report(OperationPhase.Checking);
@@ -135,16 +149,16 @@ export async function addRunner(context: Context, peer: string | undefined) {
   report(OperationPhase.Downloading);
   const archive = await downloadRunner(gitHubUrl, signal);
 
-  const number = await takeRunnerNumber();
+  const others = (await listInstances()).flatMap(({ name, directory }) => [name, directory]);
+  const used = new Set(others.map(findNumber).filter((item) => item !== null));
+  const number = await takeRunnerNumber(used);
   const target = toApiPath(gitHubUrl)?.split("/").at(-1) ?? "runner";
   const suffix = `-${target.slice(0, 40)}-${number}`;
   const machine = hostname().split(".")[0] ?? "";
   const name = `${machine.slice(0, MAX_NAME_LENGTH - suffix.length)}${suffix}`;
-  // so that a restart after the installation does not add another one
-  operation.runnerId = `${target}-${number}`;
-  const directory = await createRunnerDirectory(operation.runnerId);
+  const directory = await createRunnerDirectory(`${target}-${number}`);
   try {
-    report(OperationPhase.Registering, name);
+    report(OperationPhase.Registering);
     await extractRunner(archive, directory);
     signal.throwIfAborted();
     await configureRunner(directory, {
@@ -154,6 +168,10 @@ export async function addRunner(context: Context, peer: string | undefined) {
       labels: operation.customLabels ?? [],
       runnerGroup: runnerGroup || null,
       peer,
+    });
+    await saveRegistration(directory, {
+      customLabels: operation.customLabels ?? [],
+      runnerGroupId,
     });
     signal.throwIfAborted();
     report(OperationPhase.Starting);
@@ -178,6 +196,7 @@ export async function addRunner(context: Context, peer: string | undefined) {
       if (Date.now() > deadline) throw failure;
       await sleep(POLL_MS, undefined, { signal });
     }
+    if (isStopped) await stopRunner(context, directory);
   } catch (error) {
     // a runner that already took a job stays, because removing it would stop the job
     const isKept =
@@ -187,17 +206,21 @@ export async function addRunner(context: Context, peer: string | undefined) {
   // what was read before does not know the runner yet
   forgetRegistered();
   await showRunner(directory);
+  return directory;
 }
 
 /** Removes an idle runner. Returns false when it took a job in the meantime. */
-async function removeRunner(context: Context, directory: string) {
-  const { gitHubUrl, agentId, agentName } = await readRunnerConfig(directory);
-  context.report(OperationPhase.Removing, agentName);
+export async function removeRunner(context: Context, directory: string) {
+  const { gitHubUrl, agentId } = await readRunnerConfig(directory);
+  context.report(OperationPhase.Removing);
   const registered = (await listRegisteredRunners(gitHubUrl)).find((item) => item.id === agentId);
   if (registered?.busy || (await readStatus(directory)) === RunnerStatus.Busy) return false;
+  await markLeaving(directory);
   try {
     await deleteRegisteredRunner(gitHubUrl, agentId);
   } catch (error) {
+    // no answer does not say whether GitHub has removed it
+    if (!(error instanceof GitHubError && error.status === 0)) await unmarkLeaving(directory);
     if (isBusyError(error)) return false;
     throw error;
   }
@@ -266,6 +289,8 @@ export async function importRunner(context: Context, origin: string, directory: 
     if (wasRunning) await startAndWait(current);
     else await installService(current);
     await finishTakeover(current);
+    // its labels decide where it is shown, and what was read before may not have them
+    forgetRegistered();
   } catch (error) {
     if (current !== origin) {
       await uninstallService(current).catch(() => {});

@@ -27,8 +27,13 @@ const storefrontJobs = [
 ] as const;
 
 const runners = [
-  { repository: "acme/storefront", state: "busy", labels: [], jobs: storefrontJobs },
-  { repository: "acme/storefront", state: "busy", labels: [], jobs: storefrontJobs },
+  // one runner that takes four jobs at a time
+  ...(["busy", "idle", "busy", "idle"] as const).map((state) => ({
+    repository: "acme/storefront" as const,
+    state,
+    labels: ["storefront"],
+    jobs: storefrontJobs,
+  })),
   {
     repository: "acme/payments-api",
     state: "idle",

@@ -15,6 +15,10 @@ async function install(name: string, log?: string) {
   const config = { agentId: 1, agentName: name, gitHubUrl: "https://github.com/owner/repo" };
   await writeFile(join(directory, ".runner"), `\uFEFF${JSON.stringify(config)}`);
   if (log) await writeFile(join(directory, "_diag", workerLogName), log);
+  await writeFile(
+    join(directory, ".selfhostedadmin-registration"),
+    JSON.stringify({ customLabels: [], runnerGroupId: null }),
+  );
   return directory;
 }
 
@@ -35,15 +39,21 @@ afterAll(async () => {
 });
 
 describe("GET /api/runners", () => {
-  it("reports a current job only for busy runners whose log can be read", async () => {
+  it("reports a current job only for what is busy whose log can be read", async () => {
     const { api } = await import("../../src/routes");
     const response = await api.request("/api/runners");
     const body = (await response.json()) as { runners: object[] };
 
     expect(body.runners).toMatchObject([
-      { name: "busy", status: "BUSY", currentJob: { jobId: 200 } },
-      { name: "starting", status: "BUSY", currentJob: null },
-      { name: "stopped", status: "STOPPED", currentJob: null },
+      {
+        id: "self-hosted",
+        parallelism: 3,
+        instances: [
+          { name: "busy", status: "BUSY", currentJob: { jobId: 200 } },
+          { name: "starting", status: "BUSY", currentJob: null },
+          { name: "stopped", status: "STOPPED", currentJob: null },
+        ],
+      },
     ]);
   });
 });

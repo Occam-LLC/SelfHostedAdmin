@@ -19,7 +19,7 @@ export function ImportNotice({ management }: { management: RunnerManagement }) {
     <Card>
       <Col gap="md">
         <Row wrap>
-          <Text size="lg">{t.takeOver.heading(unmanaged.length)}</Text>
+          <Text size="lg">{t.takeOver.heading}</Text>
           <Button
             kind="primary"
             disabled={isRunning || takeOver.isPending}

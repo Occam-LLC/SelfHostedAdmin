@@ -1,4 +1,4 @@
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { findCacheRecord } from "../../repositories/cacheRecords";
 import {
   listWorkerLogs,
@@ -10,6 +10,9 @@ import { JobRecordResponse, JobResult } from "../../schemas/job";
 import { Job } from "../../schemas/runner";
 import { parseWorkerLog } from "../runners/parseWorkerLog";
 import { parseServiceLog } from "./parseServiceLog";
+
+/** A job without the runner it belongs to, which only the caller knows. */
+export type InstanceJob = Omit<JobRecordResponse, "runnerId" | "instance">;
 
 export const MATCH_TOLERANCE_MS = 30_000;
 
@@ -79,7 +82,7 @@ export async function readJobHistory(directory: string, since: number, busy: boo
   }
 
   return Promise.all(
-    jobs.map(async (job, index): Promise<JobRecordResponse> => {
+    jobs.map(async (job, index): Promise<InstanceJob> => {
       const details = matches[index];
       const record = details?.id ? await findCacheRecord(details.id) : undefined;
       // without a live worker, an unfinished job was cut off
@@ -88,7 +91,6 @@ export async function readJobHistory(directory: string, since: number, busy: boo
         ...job,
         result: job.result === JobResult.Running && !stillRunning ? JobResult.Unknown : job.result,
         id: details?.id ?? null,
-        runnerId: basename(directory),
         workflow: details?.workflow ?? null,
         repository: details?.repository ?? null,
         jobUrl: details ? jobUrlOf(details) : null,

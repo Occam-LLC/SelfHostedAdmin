@@ -1,7 +1,10 @@
 import { z } from "@hono/zod-openapi";
 
 export const OperationKind = {
+  /** Installs a new runner with its parallelism. */
   Add: "ADD",
+  /** Changes the parallelism of a runner. */
+  Resize: "RESIZE",
   Delete: "DELETE",
   /** Deletes a runner GitHub no longer lets us remove, from this machine only. */
   Forget: "FORGET",
@@ -45,26 +48,42 @@ export const OperationErrorSchema = z
   .openapi("OperationError");
 export type OperationError = z.infer<typeof OperationErrorSchema>;
 
-export const OperationSchema = z
-  .object({
-    id: z.string(),
-    kind: z.enum(OperationKind).openapi("OperationKind"),
-    gitHubUrl: z.url(),
-    /** The runner acted on. Null until a new one has its number. */
+/** An operation as it is stored. The runner is known by what decides which jobs it takes. */
+export const StoredOperationSchema = z.object({
+  id: z.string(),
+  kind: z.enum(OperationKind).openapi("OperationKind"),
+  gitHubUrl: z.url(),
+  /** Without the labels every runner gets. Null when they are not known. */
+  customLabels: z.array(z.string()).nullable(),
+  /** The runner group of an organization. Null for its default one. */
+  runnerGroupId: z.number().int().nullable(),
+  /** The parallelism to reach. Null for the kinds that do not change it. */
+  parallelism: z.number().int().nullable(),
+  /** What is acted on, for the kinds that do not change the parallelism. Labels can change meanwhile. */
+  directories: z.array(z.string()).nullable(),
+  /** Where a runner that is taken over was set up. Null for the other kinds. */
+  origin: z.string().nullable(),
+  phase: z.enum(OperationPhase).openapi("OperationPhase"),
+  /** Set once the operation has stopped without finishing. */
+  error: OperationErrorSchema.nullable(),
+});
+export type Operation = z.infer<typeof StoredOperationSchema>;
+
+export const OperationSchema = StoredOperationSchema.pick({
+  id: true,
+  kind: true,
+  gitHubUrl: true,
+  parallelism: true,
+  phase: true,
+  error: true,
+})
+  .extend({
+    /** Null until a new runner is there, and for one that is taken over. */
     runnerId: z.string().nullable(),
-    /** The labels jobs ask for, without the ones GitHub adds by itself. Null unless a runner is added. */
-    customLabels: z.array(z.string()).nullable(),
-    /** The runner group of an organization. Null for its default one. */
-    runnerGroupId: z.number().int().nullable(),
-    /** The runner a new one takes its environment from, if it was added next to one. */
-    peerId: z.string().nullable(),
-    runnerName: z.string().nullable(),
-    phase: z.enum(OperationPhase).openapi("OperationPhase"),
-    /** Set once the operation has stopped without finishing. */
-    error: OperationErrorSchema.nullable(),
+    runnerName: z.string(),
   })
   .openapi("Operation");
-export type Operation = z.infer<typeof OperationSchema>;
+export type OperationResponse = z.infer<typeof OperationSchema>;
 
 export const OperationIdParamSchema = z.object({
   operationId: z.string().openapi({ param: { name: "operationId", in: "path" } }),

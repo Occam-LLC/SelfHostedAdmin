@@ -1,6 +1,8 @@
 import { z } from "@hono/zod-openapi";
 import { OperationKind, OperationSchema } from "./operation";
 
+export const MAX_PARALLELISM = 20;
+
 /** Accepts `owner/repository`, `organization` or their address on GitHub. */
 export const GitHubUrlSchema = z
   .string()
@@ -23,7 +25,20 @@ export const RunnerManagementSchema = z
   })
   .openapi("RunnerManagement");
 
-export const AddRunnersRequestSchema = z
+const ParallelismSchema = z.number().int().min(1).max(MAX_PARALLELISM);
+
+// GitHub adds the ones that fit by itself
+const COMMON_LABELS = ["self-hosted", "macos", "linux", "windows", "x64", "arm64", "arm"];
+
+/** GitHub does not tell `iOS` from `ios`. */
+const cleanLabels = (labels: string[]) => {
+  const byName = new Map(labels.map((label) => [label.toLowerCase(), label]));
+  return [...byName.entries()].flatMap(([key, label]) =>
+    COMMON_LABELS.includes(key) ? [] : [label],
+  );
+};
+
+export const AddRunnerRequestSchema = z
   .object({
     gitHubUrl: GitHubUrlSchema.openapi({ type: "string" }),
     customLabels: z
@@ -33,23 +48,15 @@ export const AddRunnersRequestSchema = z
           .trim()
           .regex(/^[^,\s]{1,256}$/),
       )
-      .max(50),
-    count: z.number().int().min(1).max(10),
+      .max(50)
+      .transform(cleanLabels),
+    parallelism: ParallelismSchema,
   })
-  .openapi("AddRunnersRequest");
+  .openapi("AddRunnerRequest");
 
-/** The runners that take the same jobs: same address, labels and runner group. */
-export const RunnerGroupSchema = z
-  .object({
-    labels: z.array(z.string()),
-    /** The number of runners once the changes that are going on have finished. */
-    parallelism: z.number().int(),
-    /** The runners on this machine, the one asked about among them. */
-    runnerIds: z.array(z.string()),
-    /** The additions to the group that are going on or have failed. */
-    additionIds: z.array(z.string()),
-  })
-  .openapi("RunnerGroup");
+export const ParallelismRequestSchema = z
+  .object({ parallelism: ParallelismSchema })
+  .openapi("ParallelismRequest");
 
 export const RunnerActionRequestSchema = z
   .object({

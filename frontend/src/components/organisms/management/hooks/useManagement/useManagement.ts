@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  useAddRunners,
-  useAddToRunnerGroup,
+  useAddRunner,
   getGetRunnerManagementQueryKey,
   getListRunnersQueryKey,
   useCancelOperation,
@@ -9,6 +8,7 @@ import {
   useGetRunnerManagement,
   useImportRunners,
   useRetryOperation,
+  useSetParallelism,
 } from "@generated/api";
 
 /** The changes going on and what can be changed. */
@@ -24,8 +24,8 @@ export function useManagement() {
   return {
     management: data?.data,
     failed: Boolean(error),
-    add: useAddRunners(mutation),
-    addSame: useAddToRunnerGroup(mutation),
+    add: useAddRunner(mutation),
+    resize: useSetParallelism(mutation),
     change: useChangeRunner(mutation),
     takeOver: useImportRunners(mutation),
     retry: useRetryOperation(mutation),
