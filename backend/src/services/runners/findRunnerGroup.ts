@@ -4,7 +4,7 @@ import { GitHubError } from "../../gateways/gitHubApi";
 import { listManagedRunners } from "../../repositories/managedRunners";
 import { readRunnerConfig } from "../../repositories/runnerFiles";
 import { Operation, OperationKind } from "../../schemas/operation";
-import { readRegistered } from "./readRegistered";
+import { customLabelsOf, readRegistered } from "./readRegistered";
 
 // the id of the group that every organization has
 const DEFAULT_GROUP = 1;
@@ -19,11 +19,11 @@ const toKey = ({ gitHubUrl, customLabels, runnerGroupId }: Traits) =>
     runnerGroupId,
   ]);
 
-function readTraits(gitHubUrl: string, { labels, runner_group_id }: RegisteredRunner) {
-  const custom = labels.filter((label) => label.type === "custom");
+function readTraits(gitHubUrl: string, runner: RegisteredRunner) {
+  const { runner_group_id } = runner;
   return {
     gitHubUrl,
-    customLabels: custom.map((label) => label.name),
+    customLabels: customLabelsOf(runner),
     runnerGroupId: runner_group_id === DEFAULT_GROUP ? null : (runner_group_id ?? null),
   };
 }

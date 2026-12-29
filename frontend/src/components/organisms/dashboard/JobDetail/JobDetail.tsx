@@ -51,7 +51,7 @@ export function JobDetail({ jobId }: JobDetailProps) {
         const facts = [
           { label: t.table.repository, value: job.repository ?? "—" },
           {
-            label: t.table.runner,
+            label: t.table.labelAndRunner,
             value: <RunnerName runnerId={job.runnerId} runners={runners} removed={removed} />,
           },
           { label: t.table.started, value: formatDateTime(Date.parse(job.startedAt), locale) },

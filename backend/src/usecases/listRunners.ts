@@ -5,6 +5,7 @@ import {
   listManagedRunners,
   listRemovedRunners,
   readAddedAt,
+  readCustomLabels,
   readRemoval,
 } from "../repositories/managedRunners";
 import {
@@ -22,6 +23,7 @@ import {
 import { detectStatus } from "../services/runners/detectStatus";
 import { findFirstJobStart } from "../services/jobs/parseServiceLog";
 import { parseWorkerLog } from "../services/runners/parseWorkerLog";
+import { updateLabels } from "../services/runners/updateLabels";
 
 export const listRunnersRoute = createRoute({
   method: "get",
@@ -43,6 +45,8 @@ export const listRunnersHandler: RouteHandler<typeof listRunnersRoute> = async (
     listRemovedRunners(),
     listCommandLines(),
   ]);
+  // the list must not wait for GitHub, so new labels show up in the next one
+  void updateLabels(directories);
   const runners = await Promise.all(
     directories.map(async (directory): Promise<RunnerResponse> => {
       const config = await readRunnerConfig(directory);
@@ -63,6 +67,7 @@ export const listRunnersHandler: RouteHandler<typeof listRunnersRoute> = async (
         hasHistory: serviceLog !== "",
         firstJobAt: findFirstJobStart(serviceLog),
         addedAt: await readAddedAt(directory),
+        customLabels: await readCustomLabels(directory),
       };
     }),
   );
@@ -71,6 +76,7 @@ export const listRunnersHandler: RouteHandler<typeof listRunnersRoute> = async (
       id: basename(archive),
       name: (await readRunnerConfig(archive)).agentName,
       firstJobAt: findFirstJobStart(await readServiceLog(archive)),
+      customLabels: await readCustomLabels(archive),
       ...(await readRemoval(archive)),
     })),
   );

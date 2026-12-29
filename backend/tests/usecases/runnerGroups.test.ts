@@ -75,6 +75,26 @@ describe("runners that take the same jobs", { timeout: 30_000 }, () => {
     expect((await readGroup("repo-3")).runnerIds).toEqual(["repo-3"]);
   });
 
+  it("are listed with their custom labels, also while GitHub does not answer", async () => {
+    const readLabels = async () => {
+      const { runners } = (await (await call("GET", "/api/runners")).json()) as {
+        runners: { id: string; customLabels: string[] | null }[];
+      };
+      return Object.fromEntries(runners.map((item) => [item.id, item.customLabels]));
+    };
+    const labels = { "repo-1": ["ios", "Fast"], "repo-2": ["ios", "Fast"], "repo-3": ["ios"] };
+    // the first answer does not wait for GitHub
+    await readLabels();
+    await vi.waitFor(async () => expect(await readLabels()).toEqual(labels));
+
+    gitHub.state.failure = 500;
+    await forget();
+    await readLabels();
+    expect(await readLabels()).toEqual(labels);
+    gitHub.state.failure = 0;
+    await forget();
+  });
+
   it("get one more with the same labels and environment", async () => {
     await writeFile(join(home, "runners/repo-1/.env"), "FROM=1");
     await writeFile(join(home, "runners/repo-3/.env"), "FROM=3");

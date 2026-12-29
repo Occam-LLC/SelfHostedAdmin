@@ -71,6 +71,15 @@
           "addedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "customLabels": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -84,7 +93,8 @@
           "version",
           "hasHistory",
           "firstJobAt",
-          "addedAt"
+          "addedAt",
+          "customLabels"
         ]
       },
       "RunnerStatus": {
@@ -174,6 +184,15 @@
             "type": "string",
             "format": "date-time"
           },
+          "customLabels": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
           "removedAt": {
             "type": "string",
             "format": "date-time"
@@ -184,6 +203,7 @@
           "name",
           "firstJobAt",
           "addedAt",
+          "customLabels",
           "removedAt"
         ]
       },

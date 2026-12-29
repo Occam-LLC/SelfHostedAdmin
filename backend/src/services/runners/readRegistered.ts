@@ -12,4 +12,8 @@ export function readRegistered(gitHubUrl: string) {
   return runners;
 }
 
+/** Returns the labels the user chose, without the ones GitHub adds by itself. */
+export const customLabelsOf = ({ labels }: RegisteredRunner) =>
+  labels.filter((label) => label.type === "custom").map((label) => label.name);
+
 export const forgetRegistered = () => cache.clear();

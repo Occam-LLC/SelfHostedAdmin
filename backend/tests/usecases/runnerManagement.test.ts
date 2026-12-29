@@ -52,7 +52,7 @@ const settle = async () => (await load()).settleOperations();
 const directoryOf = (id: string) => join(home, "runners", id);
 const listRunners = async () =>
   (await (await call("GET", "/api/runners")).json()) as {
-    runners: { id: string; status: string }[];
+    runners: { id: string; status: string; customLabels: string[] | null }[];
     removed: { id: string }[];
   };
 
@@ -181,11 +181,14 @@ describe("managing runners", { timeout: 30_000 }, () => {
     const diag = join(directoryOf(id), "_diag");
     await mkdir(diag);
     await writeFile(join(diag, "Worker_20260101-000000-utc.log"), "kept");
+    const readLabels = async () => (await listRunners()).runners[0]!.customLabels;
+    await vi.waitFor(async () => expect(await readLabels()).toBeInstanceOf(Array));
+    const customLabels = await readLabels();
     await call("POST", `/api/runners/${id}/operations`, { kind: "DELETE" });
     await settle();
 
     expect(existsSync(directoryOf(id))).toBe(false);
-    expect((await listRunners()).removed).toMatchObject([{ id }]);
+    expect((await listRunners()).removed).toMatchObject([{ id, customLabels }]);
     const kept = join(home, "data/removed-runners", id, "_diag/Worker_20260101-000000-utc.log");
     expect(await readFile(kept, "utf8")).toBe("kept");
   });
