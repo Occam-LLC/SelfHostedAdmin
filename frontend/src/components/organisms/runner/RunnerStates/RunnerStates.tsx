@@ -9,6 +9,8 @@ import { countInstances, STATUS_ORDER } from "@utils/instances";
 export function RunnerStates({ runner }: { runner: Runner }) {
   const { t } = useI18n();
   const states = STATUS_ORDER.map((status) => ({ status, count: countInstances(runner, status) }));
+  // the parallelism is the one being worked towards
+  const creating = runner.parallelism - runner.instances.length;
   return (
     <Row justify="start" gap="xs">
       {states
@@ -18,6 +20,7 @@ export function RunnerStates({ runner }: { runner: Runner }) {
             {`${t.runnerStatus[status]} ${count}`}
           </Badge>
         ))}
+      {creating > 0 && <Badge color="active">{`${t.runner.creating} ${creating}`}</Badge>}
     </Row>
   );
 }

@@ -8,6 +8,7 @@ export function useDashboard() {
   return {
     // in the order of the sidebar
     runners: runners.data && sortRunners(runners.data.data.runners),
+    creating: runners.data?.data.creating,
     removed: runners.data?.data.removed,
     jobs: jobs.data?.data.jobs,
     failed: !!(runners.error || jobs.error),

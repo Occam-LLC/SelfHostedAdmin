@@ -50,6 +50,7 @@ export const en = {
     gitHubName: "Name on GitHub",
     recentJobs: "Recent jobs",
     allJobs: "Show all",
+    creating: "Creating",
   },
   operation: {
     heading: "Changes in progress",

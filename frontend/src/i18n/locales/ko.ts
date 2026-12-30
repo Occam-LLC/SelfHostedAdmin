@@ -51,6 +51,7 @@ export const ko: Dictionary = {
     gitHubName: "GitHub의 이름",
     recentJobs: "최근 작업",
     allJobs: "모두 보기",
+    creating: "생성 중",
   },
   operation: {
     heading: "변경 중",

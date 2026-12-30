@@ -51,6 +51,7 @@ export const ja: Dictionary = {
     gitHubName: "GitHub 上の名前",
     recentJobs: "最近のジョブ",
     allJobs: "すべて見る",
+    creating: "作成中",
   },
   operation: {
     heading: "変更中",

@@ -57,6 +57,7 @@ const directoryOf = (id: string) => join(home, "runners", id);
 const listRunners = async () =>
   (await (await call("GET", "/api/runners")).json()) as {
     runners: Runner[];
+    creating: { name: string; parallelism: number; hasFailed: boolean }[];
     removed: { id: string; removedInstances: { name: string }[] }[];
   };
 
@@ -132,13 +133,18 @@ describe("managing runners", { timeout: 30_000 }, () => {
     const answers = await Promise.all([add(["ios"], 2), add()]);
     expect(answers.map(({ status }) => status)).toEqual([202, 202]);
     // the first of them is still being installed
+    expect((await listRunners()).creating).toMatchObject([
+      { name: "repo", parallelism: 2, hasFailed: false },
+      { name: "repo", parallelism: 1, hasFailed: false },
+    ]);
     expect((await add(["ios"])).status).toBe(409);
     expect((await add(["other"], 0)).status).toBe(400);
     expect((await add(["other"], 21)).status).toBe(400);
     await settle();
 
     expect((await read()).operations).toEqual([]);
-    const { runners } = await listRunners();
+    const { runners, creating } = await listRunners();
+    expect(creating).toEqual([]);
     expect(runners.map(({ id, instances }) => [id, instances.map(({ status }) => status)])).toEqual(
       [
         ["repo@ios", ["IDLE", "IDLE"]],
@@ -244,6 +250,8 @@ describe("managing runners", { timeout: 30_000 }, () => {
     await settle();
     const [failed] = (await read()).operations;
     expect(failed).toMatchObject({ phase: "DOWNLOADING", error: { code: "FAILED" } });
+    // it stays in the list until it is retried or dismissed
+    expect((await listRunners()).creating).toMatchObject([{ name: "repo (one)", hasFailed: true }]);
     expect(await readdir(join(home, "runners"))).toHaveLength(3);
 
     gitHub.state.checksum = checksum;
@@ -265,7 +273,9 @@ describe("managing runners", { timeout: 30_000 }, () => {
     await add(["two"]);
     await waitForPhase("CONNECTING");
     const [operation] = (await read()).operations;
-    expect((await listRunners()).runners).toHaveLength(3);
+    const listed = await listRunners();
+    expect(listed.runners).toHaveLength(3);
+    expect(listed.creating).toMatchObject([{ name: "repo (two)", hasFailed: false }]);
     await call("DELETE", `/api/operations/${operation!.id}`);
     await settle();
     gitHub.state.online = true;

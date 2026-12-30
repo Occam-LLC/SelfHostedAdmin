@@ -1,27 +1,34 @@
 import { Link } from "wouter";
+import { Badge } from "@components/atoms/Badge";
 import { Card } from "@components/atoms/Card";
 import { Col } from "@components/atoms/Col";
 import { LinkRow } from "@components/atoms/LinkRow";
 import { Table } from "@components/atoms/Table";
 import { Text } from "@components/atoms/Text";
-import { Runner, RunnerStatus } from "@generated/api";
+import { CreatingRunner, Runner, RunnerStatus } from "@generated/api";
 import { useI18n } from "@i18n";
 import { formatBytes, formatDateTime } from "@utils/format";
 import { instanceLabel } from "@utils/instances";
 import { runnerHref } from "@utils/jobFilter";
+import { sortRunners } from "@utils/sortRunners";
 import { CurrentJob } from "../InstanceTable";
 import { RunnerStates } from "../RunnerStates";
 import { useStorage } from "../hooks/useStorage";
 
 interface RunnerTableProps {
   runners: Runner[];
+  /** Ones that are being added. They have no screen to open yet. */
+  creating: CreatingRunner[];
 }
 
+const addressOf = (gitHubUrl: string) => new URL(gitHubUrl).pathname.slice(1);
+
 /** Every runner on this machine, one line each. */
-export function RunnerTable({ runners }: RunnerTableProps) {
+export function RunnerTable({ runners, creating }: RunnerTableProps) {
   const { locale, t } = useI18n();
   const storage = useStorage();
-  if (runners.length === 0) return <Text color="muted">{t.state.noRunners}</Text>;
+  const lines = sortRunners<Runner | CreatingRunner>([...runners, ...creating]);
+  if (lines.length === 0) return <Text color="muted">{t.state.noRunners}</Text>;
   return (
     <Card>
       <Col gap="md">
@@ -44,7 +51,10 @@ export function RunnerTable({ runners }: RunnerTableProps) {
             </tr>
           </thead>
           <tbody>
-            {runners.map((runner) => {
+            {lines.map((runner) => {
+              if ("operationId" in runner) {
+                return <CreatingLine key={runner.operationId} runner={runner} />;
+              }
               const bytes = storage.totalOf(runner.id);
               return (
                 <LinkRow key={runner.id} href={runnerHref(runner.id)}>
@@ -58,7 +68,7 @@ export function RunnerTable({ runners }: RunnerTableProps) {
                   <td>
                     <RunningJobLinks runner={runner} />
                   </td>
-                  <td>{new URL(runner.gitHubUrl).pathname.slice(1)}</td>
+                  <td>{addressOf(runner.gitHubUrl)}</td>
                   <td>{bytes === null ? "—" : formatBytes(bytes)}</td>
                 </LinkRow>
               );
@@ -67,6 +77,24 @@ export function RunnerTable({ runners }: RunnerTableProps) {
         </Table>
       </Col>
     </Card>
+  );
+}
+
+function CreatingLine({ runner }: { runner: CreatingRunner }) {
+  const { t } = useI18n();
+  return (
+    <tr>
+      <td>{runner.name}</td>
+      <td>{runner.parallelism}</td>
+      <td>
+        <Badge color={runner.hasFailed ? "bad" : "active"}>
+          {runner.hasFailed ? t.operation.failed : t.runner.creating}
+        </Badge>
+      </td>
+      <td>—</td>
+      <td>{addressOf(runner.gitHubUrl)}</td>
+      <td>—</td>
+    </tr>
   );
 }
 

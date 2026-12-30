@@ -15,6 +15,12 @@
               "$ref": "#/components/schemas/Runner"
             }
           },
+          "creating": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreatingRunner"
+            }
+          },
           "removed": {
             "type": "array",
             "items": {
@@ -24,6 +30,7 @@
         },
         "required": [
           "runners",
+          "creating",
           "removed"
         ]
       },
@@ -251,6 +258,34 @@
           "firstJobAt",
           "addedAt",
           "removedAt"
+        ]
+      },
+      "CreatingRunner": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "gitHubUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "parallelism": {
+            "type": "integer"
+          },
+          "operationId": {
+            "type": "string"
+          },
+          "hasFailed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "gitHubUrl",
+          "parallelism",
+          "operationId",
+          "hasFailed"
         ]
       },
       "RemovedRunner": {

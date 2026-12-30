@@ -2,11 +2,12 @@ import { createRoute, RouteHandler } from "@hono/zod-openapi";
 import { listCommandLines } from "../gateways/processes";
 import { readAddedAt, readRemoval } from "../repositories/managedRunners";
 import { findLatestWorkerLog, readServiceLog, readWorkerLog } from "../repositories/runnerFiles";
+import { OperationKind } from "../schemas/operation";
 import { InstanceResponse, RunnerListSchema, RunnerStatus } from "../schemas/runner";
 import { detectStatus } from "../services/runners/detectStatus";
 import { findFirstJobStart } from "../services/jobs/parseServiceLog";
 import { parseWorkerLog } from "../services/runners/parseWorkerLog";
-import { NumberedInstance, toKey } from "../services/runners/groupInstances";
+import { nameNew, NumberedInstance, toKey } from "../services/runners/groupInstances";
 import { listRunnerGroups } from "../services/runners/listRunnerGroups";
 import { listOperations } from "../services/operations/runOperations";
 
@@ -54,8 +55,9 @@ const describeRemoved = async ({ directory, name, number }: NumberedInstance) =>
 });
 
 export const listRunnersHandler: RouteHandler<typeof listRunnersRoute> = async (c) => {
-  const [groups, commandLines] = await Promise.all([listRunnerGroups(), listCommandLines()]);
+  // taken first, so that a runner whose installation ends meanwhile is in one of the lists
   const operations = listOperations();
+  const [groups, commandLines] = await Promise.all([listRunnerGroups(), listCommandLines()]);
   const described = await Promise.all(
     groups.map(async (group) => {
       const operation = operations.find((item) => !item.error && toKey(item) === toKey(group));
@@ -74,8 +76,23 @@ export const listRunnersHandler: RouteHandler<typeof listRunnersRoute> = async (
     }),
   );
   const runners = described.filter(({ instances }) => instances.length > 0);
+  const creating = operations
+    .filter(
+      (operation) =>
+        operation.kind === OperationKind.Add &&
+        !groups.some((group) => group.instances.length > 0 && toKey(group) === toKey(operation)),
+    )
+    .map((operation) => ({
+      operationId: operation.id,
+      name:
+        groups.find((group) => toKey(group) === toKey(operation))?.name ??
+        nameNew(operation, groups),
+      gitHubUrl: operation.gitHubUrl,
+      parallelism: operation.parallelism ?? 1,
+      hasFailed: operation.error !== null,
+    }));
   const removed = described
     .filter(({ instances }) => instances.length === 0)
     .map(({ id, otherIds, name, removedInstances }) => ({ id, otherIds, name, removedInstances }));
-  return c.json({ runners, removed }, 200);
+  return c.json({ runners, creating, removed }, 200);
 };

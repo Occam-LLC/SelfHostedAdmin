@@ -51,6 +51,7 @@ export const zhCN: Dictionary = {
     gitHubName: "GitHub 上的名称",
     recentJobs: "最近的作业",
     allJobs: "查看全部",
+    creating: "创建中",
   },
   operation: {
     heading: "正在变更",

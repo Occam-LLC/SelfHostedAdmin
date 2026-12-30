@@ -99,8 +99,25 @@ export const RemovedRunnerSchema = RunnerSchema.pick({
   removedInstances: true,
 }).openapi("RemovedRunner");
 
+/** A runner that is being added, none of whose instances is there yet. */
+export const CreatingRunnerSchema = RunnerSchema.pick({
+  name: true,
+  gitHubUrl: true,
+  parallelism: true,
+})
+  .extend({
+    operationId: z.string(),
+    /** True when the installation has stopped without finishing. */
+    hasFailed: z.boolean(),
+  })
+  .openapi("CreatingRunner");
+
 export const RunnerListSchema = z
-  .object({ runners: z.array(RunnerSchema), removed: z.array(RemovedRunnerSchema) })
+  .object({
+    runners: z.array(RunnerSchema),
+    creating: z.array(CreatingRunnerSchema),
+    removed: z.array(RemovedRunnerSchema),
+  })
   .openapi("RunnerList");
 
 export const RunnerIdParamSchema = z.object({

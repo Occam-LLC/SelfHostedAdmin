@@ -32,8 +32,10 @@ export function Runners() {
   ];
   return (
     <DataGate>
-      {({ runners }) => {
+      {({ runners, creating }) => {
         const matched = runners.filter((runner) => !status || countInstances(runner, status) > 0);
+        // one that is not there yet is in none of the states
+        const added = status ? [] : creating;
         return (
           <>
             <Row wrap>
@@ -58,7 +60,7 @@ export function Runners() {
             {runners.length > 0 && matched.length === 0 ? (
               <Text color="muted">{t.state.noMatchingRunners}</Text>
             ) : (
-              <RunnerTable runners={matched} />
+              <RunnerTable runners={matched} creating={added} />
             )}
           </>
         );
