@@ -62,7 +62,7 @@ Runner state is polled every 3 seconds; job logs are streamed with server-sent e
 - Start, stop, restart and delete are for all instances. Each waits for its own job only. A new instance of a runner that is stopped as a whole is stopped too.
 - An address and labels that a runner has already cannot be added again. Taking over runners and changing others of the same address exclude each other, because the ones taken over may join them.
 
-- Instances live in `RUNNERS_DIR/<repository>-<number>`. A number is never reused, because it would mix up two histories. The directory is not hidden, as some build tools skip hidden directories.
+- Instances live in `RUNNERS_DIR/<repository>-<number>`. Numbers start at 1 for each repository or organization: a new instance gets the lowest one that none there has or had in the last 30 days, because a reused one would mix up two histories. The directory is not hidden, as some build tools skip hidden directories.
 - A new instance gets the `PATH` and environment of another one of its runner, else of one with the same address, or else of a login shell. It counts as added once GitHub reports it online. When anything fails, everything done for it is undone.
 - Before an instance is removed or stopped, its job is waited for. GitHub's registration is deleted first, so that no new job arrives. When GitHub refuses for good, for example because the repository is gone, a runner can be deleted from this machine only.
 - A stopped runner stays stopped after a login or reboot (`launchctl disable`).

@@ -35,7 +35,6 @@ import {
   saveRegistration,
   saveTakeover,
   showRunner,
-  takeRunnerNumber,
   undoTakeover,
   unmarkLeaving,
 } from "../../repositories/managedRunners";
@@ -149,14 +148,18 @@ export async function addRunner(
   report(OperationPhase.Downloading);
   const archive = await downloadRunner(gitHubUrl, signal);
 
-  const others = (await listInstances()).flatMap(({ name, directory }) => [name, directory]);
-  const used = new Set(others.map(findNumber).filter((item) => item !== null));
-  const number = await takeRunnerNumber(used);
+  // those of one address share the numbers, as GitHub takes a name only once there
+  const siblings = (await listInstances()).filter(
+    (item) => item.gitHubUrl.toLowerCase() === gitHubUrl.toLowerCase(),
+  );
   const target = toApiPath(gitHubUrl)?.split("/").at(-1) ?? "runner";
+  const { directory, number } = await createRunnerDirectory(
+    target,
+    new Set(siblings.map(({ name }) => findNumber(name))),
+  );
   const suffix = `-${target.slice(0, 40)}-${number}`;
   const machine = hostname().split(".")[0] ?? "";
   const name = `${machine.slice(0, MAX_NAME_LENGTH - suffix.length)}${suffix}`;
-  const directory = await createRunnerDirectory(`${target}-${number}`);
   try {
     report(OperationPhase.Registering);
     await extractRunner(archive, directory);

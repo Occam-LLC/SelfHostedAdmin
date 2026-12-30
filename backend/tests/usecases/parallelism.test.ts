@@ -132,7 +132,6 @@ describe("a runner with several registrations", { timeout: 30_000 }, () => {
   it("is one runner, with the jobs of all of them", async () => {
     for (const number of [1, 2, 3, 4]) await install(number, ["etax-agent"], ["build", "test"]);
     // a fifth one was removed before, and has a job in the history, but no labels
-    await writeFile(join(home, "data/runner-number.json"), "4");
     const archive = join(home, "data/removed-runners/etax-agent-0");
     await mkdir(archive, { recursive: true });
     const removed = await install(0, ["etax-agent"], ["old"]);
@@ -188,8 +187,7 @@ describe("a runner with several registrations", { timeout: 30_000 }, () => {
 
   it("gets more with the same labels and environment", async () => {
     await writeFile(join(directoryOf("etax-agent-1"), ".env"), "FROM=1");
-    // what the runner was numbered by hand must not come back for another one
-    await writeFile(join(home, "data/runner-number.json"), "2");
+    // 2 and 4 are in the records, so they must not come back for another one
     await resize("etax-agent", 3);
     await settle();
     const runner = await find("etax-agent");
@@ -252,6 +250,8 @@ describe("a runner with several registrations", { timeout: 30_000 }, () => {
     await settle();
     const { runners } = await list();
     expect(runners.map(({ id }) => id)).toEqual(["etax-agent", "owner"]);
+    // numbered from 1, whatever numbers other addresses have
+    expect((await find("owner"))?.instances.map(({ number }) => number)).toEqual([1]);
   });
 
   it("stays in its runner group of the organization", async () => {

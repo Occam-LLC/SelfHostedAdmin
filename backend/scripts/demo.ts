@@ -236,7 +236,6 @@ for (const [index, runner] of runners.entries()) {
 await mkdir(data, { recursive: true });
 await writeFile(join(data, "caches.json"), JSON.stringify(records));
 await writeFile(join(data, "github.json"), JSON.stringify({ token: "good", login: "octocat" }));
-await writeFile(join(data, "runner-number.json"), String(runners.length));
 
 const server = Bun.spawn(["bun", "run", join(import.meta.dir, "../src/index.ts")], {
   env: {

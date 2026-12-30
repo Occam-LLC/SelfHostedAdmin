@@ -62,32 +62,27 @@ export const isLeaving = (directory: string) => existsSync(join(directory, LEAVI
 export const markLeaving = (directory: string) => writeFile(join(directory, LEAVING), "");
 export const unmarkLeaving = (directory: string) => rm(join(directory, LEAVING), { force: true });
 
-const counterFile = () => join(env.DATA_DIR, "runner-number.json");
-let numbering: Promise<number> = Promise.resolve(0);
-
 /**
- * Returns a number no runner has had. A reused one would mix up the histories of two runners.
- * `used` are the ones of runners that were not numbered here.
+ * Creates the hidden directory of a new runner and returns it with its number: the first from 1
+ * that is not in `used` and whose directory name no runner has here or in the records.
  */
-export function takeRunnerNumber(used: Set<number> = new Set()) {
-  numbering = numbering
-    .catch(() => 0)
-    .then(async () => {
-      let next = ((await readJson(counterFile(), z.number().int())) ?? 0) + 1;
-      while (used.has(next)) next++;
-      await writeJson(counterFile(), next);
-      return next;
-    });
-  return numbering;
-}
-
-/** Creates the hidden directory of a new runner. */
-export async function createRunnerDirectory(id: string) {
-  const directory = join(env.RUNNERS_DIR, id);
+export async function createRunnerDirectory(target: string, used: Set<number | null>) {
   await mkdir(env.RUNNERS_DIR, { recursive: true });
-  await mkdir(directory);
-  await hideRunner(directory);
-  return directory;
+  for (let number = 1; ; number++) {
+    const id = `${target}-${number}`;
+    // its records would be overwritten when the new one is removed
+    if (used.has(number) || existsSync(join(removedRoot(), id))) continue;
+    const directory = join(env.RUNNERS_DIR, id);
+    try {
+      await mkdir(directory);
+    } catch (error) {
+      // runners of another address with the same name, added at the same time
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") continue;
+      throw error;
+    }
+    await hideRunner(directory);
+    return { directory, number };
+  }
 }
 
 /** Returns when the runner was registered. */
@@ -200,7 +195,9 @@ export async function findMovedRunner(origin: string) {
 export async function moveRunnerIn(directory: string) {
   await mkdir(env.RUNNERS_DIR, { recursive: true });
   let destination = join(env.RUNNERS_DIR, basename(directory));
-  if (existsSync(destination)) destination += `-${await takeRunnerNumber()}`;
+  for (let count = 2; existsSync(destination); count++) {
+    destination = join(env.RUNNERS_DIR, `${basename(directory)}-${count}`);
+  }
   await rename(directory, destination);
   return destination;
 }
